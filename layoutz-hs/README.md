@@ -7,7 +7,7 @@
 **Simple, beautiful CLI output**
 
 A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots,
-and inline or full-screen interactive Elm-style TUI's in pure Haskell. You can just drop **Layoutz.hs** into your project
+and inline or full-screen interactive Elm-style TUI's in pure Haskell. You can just drop [Layoutz.hs](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/Layoutz.hs) into your project
 and use it like a header file.
 
 <p align="center">
@@ -21,15 +21,14 @@ and use it like a header file.
 </p>
 
 ## Features
-- Pure Haskell, zero-dependencies (use `Layoutz.hs` like a header file)
+- Zero-deps, 1 header file
 - Elm-style TUIs
-- Layout primitives, tables, trees, lists, CJK-aware
+- Layout primitives: tables, trees, lists
+- CJK widths
 - Colors, ANSI styles, rich formatting
 - Terminal charts and plots
 - Widgets: text input, spinners, progress bars
-- Inline raster images via the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/)
-- One-shot interactive prompts (`askInput`, `askChoose`, `askFilter`, …)
-- Drop-in progress `loader`s for build scripts and batch jobs
+- Kitty graphics support
 - Implement `Element` to add your own primitives
 - Easy porting to MicroHs
 
