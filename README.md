@@ -130,7 +130,7 @@ where you will find more prior art. Layoutz aims to do some things differently:
 - Inline apps, one-shot prompts are built in
 
 ## Performance
-Layoutz aims to be fast and nimble, with a low memory footprint. The same dashboard drawn by layoutz, Bubble Tea, Brick and ratatui:
+Layoutz is fast (5X faster than Go's Bubbletea) and nimble, with a low memory footprint. The same dashboard drawn by layoutz, Bubble Tea, Brick and ratatui
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/bench/results.svg" width="700">
