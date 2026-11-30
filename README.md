@@ -169,7 +169,7 @@ How it's measured and the full table are in [bench/](bench/README.md).
 - Everything is a `View m`, and `render` turns it into a `String`
 - Your own elements are just functions that return a `View m`
 - `m` is what a view sends when it's [clicked](#mouse)... `button "+" Inc` is a `View Msg`.
-  Plain views like `text` and `box` leave `m` open, so they fit anywhere
+- Plain views like `text` and `box` leave `m` open, so they fit anywhere
 
 ### String literals
 With OverloadedStrings, a string literal is a view:
