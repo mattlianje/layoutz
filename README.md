@@ -113,14 +113,30 @@ quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
 ## Show progress bars
 Wrap any list with `loader` for a live bar, or use `loaderStream` for a spinner. Works in any script that writes to stdout.
 ```haskell
-_ <- loader "Resizing" files resize
-_ <- loaderStream "Tailing" logLines indexLine
-n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
+import Layoutz
+import Control.Concurrent (threadDelay)
+
+files :: [String]
+files = ["img-" ++ show i ++ ".png" | i <- [1 .. 80 :: Int]]
+
+resize :: String -> IO ()
+resize _ = threadDelay 40000
+
+logLines :: [String]
+logLines = ["line " ++ show i | i <- [1 .. 120 :: Int]]
+
+indexLine :: String -> IO ()
+indexLine _ = threadDelay 25000
+
+main :: IO ()
+main = do
+  _ <- loader "Resizing" files resize
+  _ <- loaderStream "Tailing" logLines indexLine
+  n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
+  pure ()
 ```
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-loader.gif" width="600">
-  <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/LoaderDemo.hs">LoaderDemo.hs</a></sub>
 </p>
 
 

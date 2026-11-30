@@ -1,5 +1,3 @@
-module Main where
-
 import Layoutz
 import Control.Concurrent (threadDelay)
 
