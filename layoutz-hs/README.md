@@ -6,9 +6,9 @@
 
 **Simple, beautiful CLI output**
 
-A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots,
-and inline or full-screen interactive Elm-style TUI's in pure Haskell. You can just drop [Layoutz.hs](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/Layoutz.hs) into your project
-and use it like a header file.
+A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots, and inline or
+full-screen Elm-style TUIs in pure Haskell. Drop [`Layoutz.hs`](Layoutz.hs) into your project and use it like a
+header file.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase.gif" width="600">
@@ -22,14 +22,15 @@ and use it like a header file.
 
 ## Features
 - Zero-deps, 1 header file
-- Elm-style TUIs
+- Elm-style TUIs: mouse, focus, popups
 - Layout primitives: tables, trees, lists
 - CJK widths
-- Colors, ANSI styles, rich formatting
+- Colors, ANSI styles
 - Terminal charts and plots
-- Widgets: text input, spinners, progress bars
+- Widgets: select lists, viewports, buttons, spinners, progress bars
+- One-shot prompts (`ask*`) and progress `loader`s
 - Kitty graphics support
-- Implement `Element` to add your own primitives
+- Custom elements are just functions
 - Easy porting to MicroHs
 
 ## Installation
@@ -55,17 +56,28 @@ import Layoutz
      - The runtime has some little niceties built-in like common cmd's for IO, timers, and a key input handler.
 - But at the end of the day, you can use layoutz merely to structure Strings (without any of the TUI stuff).
 
-## Build TUIs
-Fill in a [`LayoutzApp`](#build-interactive-apps) and call `runApp`:
+## vs Brick
+[Brick](https://github.com/jtdaugherty/brick) is a mighty and tested library,
+where you will find more prior art. Layoutz aims to do some things differently:
+- One header file with no deps you can easily vendor for yourself
+- A simple, familiar Elm-style model (no vty to learn)
+     - `update` is a pure function returning `(model, Cmd msg)`, not `EventM` code
+- Styles go on your views and are compositional w/ no "attribute map"
+- Inline apps, one-shot prompts are built in
+
+
+## TUIs
+Just fill in a [`LayoutzApp`](#interactive-apps), then call `runApp`:
 ```haskell
-data LayoutzApp state msg = LayoutzApp
-  { appInit          :: (state, Cmd msg)
-  , appUpdate        :: msg -> state -> (state, Cmd msg)
-  , appSubscriptions :: state -> Sub msg
-  , appView          :: state -> L
+data LayoutzApp model msg = LayoutzApp
+  { appInit          :: (model, Cmd msg)
+  , appUpdate        :: msg -> model -> (model, Cmd msg)
+  , appSubscriptions :: model -> Sub msg
+  , appView          :: model -> View msg
   }
 ```
-IO tasks, timers, delayed messages and key input come built in.
+You have built-in `Cmd`/`Sub` for IO tasks, timers, delayed messages and key input, and
+any element can be made [clickable](#mouse)...
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
@@ -73,7 +85,16 @@ IO tasks, timers, delayed messages and key input come built in.
   <sub><a href="examples/ShowcaseApp.hs">ShowcaseApp.hs</a></sub>
 </p>
 
-## Draw plots
+It scales up to fancier things too, like a tiling workspace with splits, zoom, focus and a fuzzy
+finder in short file:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile-finder.gif" width="600">
+  <br>
+  <sub><a href="examples/TileDemo.hs">TileDemo.hs</a></sub>
+</p>
+
+## Plots
 ```haskell
 let sinePoints = [(x, sin x * 5) | x <- [0, 0.15 .. 7.5]]
 plotLine 50 12 [Series sinePoints "sin(x)" ColorBrightCyan]
@@ -82,8 +103,9 @@ plotLine 50 12 [Series sinePoints "sin(x)" ColorBrightCyan]
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/pix/layoutz-charts.png" width="600">
 </p>
 
-## Prompt the user
-For one-off prompts (pickers, fuzzy finders, pagers...) you don't need a whole app. Just call one of the `ask*` functions:
+## Prompts
+You often want one-shot CLI prompts with pickers, file pickers, fuzzy-finders, pagers, etc... without dropping
+down into Elm-territory to make them. This is why layoutz has the `ask*` helpers.
 ```haskell
 name   <- askInput "Name › " "anonymous" ""
 realm  <- askChoose "Choose a realm" ["The Shire", "Rivendell", "Mirkwood"] id
@@ -97,7 +119,7 @@ quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
   <sub><a href="examples/AskDemo.hs">AskDemo.hs</a></sub>
 </p>
 
-## Show progress bars
+## Progress
 Wrap any list with `loader` for a live bar, or use `loaderStream` for a spinner. Works in any script that writes to stdout.
 ```haskell
 _ <- loader "Resizing" files resize
@@ -111,61 +133,64 @@ n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
 
 ## Reference
 
-- [Build and render elements](#build-and-render-elements)
-- [Change borders](#change-borders)
-- [Use the built-in elements](#use-the-built-in-elements)
-  - [Lay things out](#lay-things-out)
-  - [Show content](#show-content)
-- [Make your own elements](#make-your-own-elements)
-- [Generate elements from collections](#generate-elements-from-collections)
-- [Add color](#add-color)
-- [Style text](#style-text)
-- [Draw charts and plots](#draw-charts-and-plots)
-- [Build interactive apps](#build-interactive-apps)
-  - [Handle keys](#handle-keys)
-  - [Subscribe to time and keys](#subscribe-to-time-and-keys)
-  - [Run commands](#run-commands)
-- [Ask for input with `ask*`](#ask-for-input-with-ask)
-- [Show progress with `loader`](#show-progress-with-loader)
+- [Core Concepts](#core-concepts)
+- [Borders](#borders)
+- [Elements](#elements)
+  - [Layout](#layout)
+  - [Content](#content)
+- [Custom Elements](#custom-elements)
+- [Collections](#collections)
+- [Colors](#colors)
+- [Styles](#styles)
+- [Charts & Plots](#charts--plots)
+- [Interactive Apps](#interactive-apps)
+  - [Options](#options)
+  - [Keys](#keys)
+  - [Subscriptions](#subscriptions)
+  - [Commands](#commands)
+  - [Mouse](#mouse)
+  - [Focus](#focus)
+  - [Widgets](#widgets)
+- [Ask](#ask)
+- [Loader](#loader)
 - [Examples](#examples)
+- [Upgrading from 0.x](#upgrading-from-0x)
 
 
 
-## Build and render elements
-Everything is an `Element`. Elements are immutable, and you build bigger layouts by combining small ones.
-`layout` stacks them vertically:
+## Core Concepts
+- Everything is a `View m`. `render` turns one into a `String`.
+- Views are plain values: build big ones by combining small ones.
+- `vstack` stacks views top to bottom, `row` left to right.
+- Constructors take **content**; everything else is an **attribute** applied with `&`:
 ```haskell
-layout [elem1, elem2, elem3]  -- Joins with "\n"
+box "Status" ["All systems go"] & border BorderRound & fg ColorGreen
 ```
-Call `render` on any element to get a String. Since everything is an Element, anything can go inside anything else.
+- Attributes are just `View m -> View m` functions, so `fg ColorGreen $ box ...` works too.
 
-### Use string literals
-With `OverloadedStrings` on, plain string literals work as elements:
+The `m` is the message type sent by [clickable](#mouse) parts. A view without handlers fits any `m`,
+so write helpers as `Model -> View m` and they drop into any app.
+
+### String literals
+With `OverloadedStrings`, a string literal is a view:
 ```haskell
-layout ["Hello", "World"]  -- Instead of layout [text "Hello", text "World"]
-```
-
-> [!NOTE]
-> Functions that take any `Element a` (like `underline'`, `center'`, `pad`) can't guess the type, so wrap the string in `text`:
-
-```haskell
-underline' "=" $ text "Title"  -- Correct
-underline' "=" "Title"         -- Ambiguous type error
-```
-
-## Change borders
-
-Use `withBorder` on anything with a border (`box`, `statusCard`, `table`):
-```haskell
-withBorder BorderRound $ box "Info" ["content"]
-withBorder BorderDouble $ statusCard "API" "UP"
-withBorder BorderThick $ table ["Name"] [["Alice"]]
+vstack ["Hello", "World"]  -- Instead of vstack [text "Hello", text "World"]
+underline "Title"
 ```
 
-You can also write code that works on any bordered element:
+## Borders
+
+Applied with `border` to `box`, `banner`, `statusCard` and `table` (anything else is left alone):
 ```haskell
-makeThick :: HasBorder a => a -> a
-makeThick = setBorder BorderThick
+box "Info" ["content"] & border BorderRound
+statusCard "API" "UP" & border BorderDouble
+table ["Name"] [["Alice"]] & border BorderThick
+```
+
+It's a plain function, so partially apply it to reuse:
+```haskell
+thick :: View m -> View m
+thick = border BorderThick
 ```
 
 ```haskell
@@ -184,45 +209,81 @@ BorderCustom "+" "=" "|"      -- Custom border
 BorderNone                    -- No borders
 ```
 
-## Use the built-in elements
+## Elements
 
-### Lay things out
+### Layout
 
-#### Stack and line up elements
+#### Stacking & rows
 ```haskell
-vstack ["First", "Second", "Third"]          -- vertical (alias of layout)
+vstack ["First", "Second", "Third"]          -- vertical
 -- First
 -- Second
 -- Third
 
-row ["Left", "Middle", "Right"]              -- horizontal
+row ["Left", "Middle", "Right"]              -- horizontal, one space apart
 -- Left Middle Right
 
-columns [layout ["A", "B"], layout ["C", "D"]]
+row [vstack ["A", "B"], vstack ["C", "D"]] & gap 2
 -- A  C
 -- B  D
 
-tightRow [text "A", text "B", text "C"]      -- no spacing
+row ["A", "B", "C"] & gap 0                  -- no spacing
 -- ABC
 ```
 
-#### Add spacing and rules
+#### Spacing & rules
 ```haskell
-layout [text "Line 1", br, text "Line 2"]    -- br is a blank line
+vstack ["Line 1", br, "Line 2"]              -- br is a blank line
 
-hr                 -- default ──────────...
-hr' "~"            -- custom char
-hr'' "=" 20        -- ====================
+hr                          -- default ──────────...
+hr & glyph "~"              -- custom char
+hr & glyph "=" & size 20    -- ====================
 
-vr                 -- vertical rule, 10 high with │
-vr' "║"            -- custom char
-vr'' "|" 5         -- custom char + height
+vr                          -- vertical rule, 10 high with │
+vr & glyph "║"              -- custom char
+vr & glyph "|" & size 5     -- custom char + height
 ```
 
-#### Align, wrap and pad text
+#### Sizing
+Views draw at their natural size. `fill` makes one take the room its parent offers: the leftover
+width of a `row`, the leftover height of a `vstack`, or the whole terminal at an app's root.
+Boxes and rules stretch to it.
 ```haskell
-center $ text "Auto-centered"                -- width taken from siblings
-center' 20 $ text "TITLE"                    -- │       TITLE        │
+renderIn 40 6 $
+  row [box "nav" ["home", "logs"] & fixedWidth 12, box "main" ["hello"] & fill] & fill
+-- ┌───nav────┐ ┌──────────main───────────┐
+-- │ home     │ │ hello                   │
+-- │ logs     │ │                         │
+-- │          │ │                         │
+-- │          │ │                         │
+-- └──────────┘ └─────────────────────────┘
+
+fixedWidth 20 view     -- exactly 20 wide: padded or cut
+fixedHeight 5 view
+renderIn 80 24 view    -- render with 80x24 of room, like an app's root
+width view             -- natural size in cells
+height view
+
+-- built from the room it gets, so it redraws as the terminal is resized
+sized (\w h -> plotLine (w - 8) (h - 2) series) & fill
+```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-resize.gif" width="600">
+  <br>
+  <sub><a href="examples/FocusDemo.hs">FocusDemo.hs</a></sub>
+</p>
+
+#### Overlays
+`overlay base top` draws `top` centred over `base`, for popups and dialogs. Where it covers the
+base, it takes the clicks.
+```haskell
+overlay (screen m & styleDim) (box "Quit?" [row [button "yes" Quit, button "no" Stay]])
+```
+
+#### Text transforms
+```haskell
+center "Auto-centered"                       -- centred against the widest sibling
+centerIn 20 "TITLE"                          -- │       TITLE        │
 alignLeft 20 "Left"                          -- │Left                │
 alignRight 20 "Right"                        -- │               Right│
 
@@ -233,40 +294,40 @@ wrap 20 "Long text here that should wrap"
 -- Long text here that
 -- should wrap
 
-truncate' 15 (text "Very long text that will be cut off")     -- Very long te...
-truncate'' 20 "…" (text "Custom ellipsis example text here")  -- Custom ellipsis exa…
+clip 15 "Very long text that will be cut off"               -- Very long te...
+clip 20 "Custom ellipsis example text here" & ellipsis "…"  -- Custom ellipsis exa…
 
-pad 2 $ text "content"                       -- 2 cells of padding all around
+pad 2 "content"                              -- 2 cells of padding all around
 
-underline $ text "Title"                     -- Title
+underline "Title"                            -- Title
                                              -- ─────
-underline' "=" $ text "Custom"               -- Custom
-                                             -- ══════
-underlineColored "~" ColorCyan $ text "Fancy"
+underline "Custom" & glyph "="               -- Custom
+                                             -- ======
+underline "Fancy" & glyph "~" & accent ColorCyan
 
-margin "[error]"
-  [ text "Ooops!"
-  , row [text "val result: Int = ", underline' "^" (text "getString()")]
-  , text "Expected Int, found String"
-  ]
+vstack
+  [ "Ooops!"
+  , row ["val result: Int = ", underline "getString()" & glyph "^"]
+  , "Expected Int, found String"
+  ] & margin "[error]"
 -- [error] Ooops!
 -- [error] val result: Int =  getString()
 -- [error]                    ^^^^^^^^^^^
 -- [error] Expected Int, found String
 ```
 
-### Show content
+### Content
 
-#### Show text and key-values
+#### Basics
 ```haskell
 text "hello"
-"hello"   - with OverloadedStrings
+"hello"                                        -- same, with OverloadedStrings
 
-section "Status" [text "All systems operational"]
+section "Status" ["All systems operational"]
 -- === Status ===
 -- All systems operational
-section' "-" "Status" [text "ok"]       -- custom glyph
-section'' "#" "Report" 5 [text "42"]    -- custom glyph + width
+section "Status" ["ok"] & glyph "-"            -- --- Status ---
+section "Report" ["42"] & glyph "#" & size 5   -- ##### Report #####
 
 kv [("Name", "Alice"), ("Age", "30"), ("City", "NYC")]
 -- Name: Alice
@@ -274,30 +335,30 @@ kv [("Name", "Alice"), ("Age", "30"), ("City", "NYC")]
 -- City: NYC
 ```
 
-#### Draw boxes, cards and banners
+#### Boxes, cards & banners
 ```haskell
-box "Status" [text "All systems go"]
--- ┌──Status──────────┐
--- │ All systems go   │
--- └──────────────────┘
+box "Status" ["All systems go"]
+-- ┌─────Status─────┐
+-- │ All systems go │
+-- └────────────────┘
 
-withBorder BorderDouble $ box "Fancy" [text "Double border"]
--- ╔══Fancy═══════════╗
--- ║ Double border    ║
--- ╚══════════════════╝
+box "Fancy" ["Double border"] & border BorderDouble
+-- ╔═════Fancy═════╗
+-- ║ Double border ║
+-- ╚═══════════════╝
 
-withBorder BorderRound $ box "Smooth" [text "Rounded corners"]
--- ╭──Smooth────────────╮
--- │ Rounded corners    │
--- ╰────────────────────╯
+box "Smooth" ["Rounded corners"] & border BorderRound
+-- ╭─────Smooth──────╮
+-- │ Rounded corners │
+-- ╰─────────────────╯
 
-row [ withColor ColorGreen $ statusCard "CPU" "45%"
-    , withColor ColorCyan  $ statusCard "MEM" "2.1G"
+row [ statusCard "CPU" "45%"  & fg ColorGreen
+    , statusCard "MEM" "2.1G" & fg ColorCyan
     ]
--- ┌──────┐ ┌───────┐
--- │ CPU  │ │ MEM   │
--- │ 45%  │ │ 2.1G  │
--- └──────┘ └───────┘
+-- ┌───────┐ ┌────────┐
+-- │ CPU   │ │ MEM    │
+-- │ 45%   │ │ 2.1G   │
+-- └───────┘ └────────┘
 
 banner ["System Dashboard"]
 -- ╔══════════════════╗
@@ -305,14 +366,7 @@ banner ["System Dashboard"]
 -- ╚══════════════════╝
 ```
 
-Or pipe it through `withBorder`:
-```haskell
-withBorder BorderRound $ box "Info" ["content"]
-withBorder BorderDouble $ statusCard "API" "UP"
-withBorder BorderThick $ table ["Name"] [["Alice"]]
-```
-
-#### Make lists and trees
+#### Lists & trees
 ```haskell
 ul ["Backend", ul ["API", ul ["REST", "GraphQL"], "DB"], "Frontend"]
 -- • Backend
@@ -342,7 +396,7 @@ tree "Project"
 --     └── README.md
 ```
 
-#### Make a table
+#### Table
 ```haskell
 table ["Name", "Age", "City"]
   [ ["Alice", "30", "New York"]
@@ -360,7 +414,7 @@ table ["Name", "Age", "City"]
 └─────────┴─────┴──────────┘
 ```
 
-#### Draw progress bars and spinners
+#### Progress & spinners
 ```haskell
 inlineBar "Download" 0.75
 -- Download [███████████████─────] 75%
@@ -370,6 +424,7 @@ chart [("Web", 10), ("Mobile", 20), ("API", 15)]
 -- Mobile │████████████████████████████████████████│ 20
 -- API    │██████████████████████████████──────────│ 15
 
+-- frame is an Int you bump on each tick
 spinner "Loading" frame SpinnerDots     -- ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏
 spinner "Loading" frame SpinnerLine     -- | / - \
 spinner "Loading" frame SpinnerClock    -- 🕐 🕑 🕒 🕓 🕔 🕕 🕖 🕗 🕘 🕙 🕚 🕛
@@ -380,16 +435,17 @@ spinner "Loading" frame SpinnerGrow     -- ▏ ▎ ▍ ▌ ▋ ▊ ▉ █ ▉ �
 spinner "Loading" frame SpinnerArrow    -- ← ↖ ↑ ↗ → ↘ ↓ ↙
 ```
 
-#### Show images inline
+#### Inline Images
 
-You can show images with the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). An image
-takes up exactly `cols`×`rows` cells, so you can drop it into boxes, rows, tables and so on like anything else.
+Inline raster images via the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
+A `KittyImage` measures exactly `cols`×`rows` cells, so it composes with every other
+element: drop it into boxes, rows, tables, `center`, etc.
 
 ```haskell
 img <- kittyImageFile "pix/sakuraba.png" 35 14   -- PNG sized to 35×14 cells
 
 putStrLn $ render $ row
-  [ withBorder BorderRound $ box "the gracie hunter" [img]
+  [ box "the gracie hunter" [img] & border BorderRound
   , box "stats" [kv [("flying", "yes"), ("opponent", "grounded"), ("rules", "PRIDE")]]
   ]
 ```
@@ -397,7 +453,7 @@ putStrLn $ render $ row
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/pix/haskell-kitty-1.png" width="600">
 </p>
 
-Or build one straight from bytes or raw pixels:
+Build straight from bytes or raw pixels:
 
 ```haskell
 kittyImage  bytes 35 14       -- PNG bytes            -> cols rows
@@ -422,36 +478,28 @@ putStrLn $ render $ box "gradient" [kittyRGBA pixels w h 18 9]
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/pix/haskell-kitty-2.png" width="600">
 </p>
 
-You'll need a terminal that supports it (kitty, WezTerm, Ghostty). Inside an app, each image is only sent once, so
-redrawing it every frame is cheap.
+Needs a kitty-graphics-capable terminal (kitty, WezTerm, Ghostty). Inside a
+`LayoutzApp`, each distinct image is transmitted once and re-placed cheaply on
+every frame.
 
-## Make your own elements
+## Custom Elements
 
-Implement the `Element` typeclass:
+A custom element is just a function that returns a `View`. Build it from other views, or
+from lines of text you draw yourself:
 
 ```haskell
-data Square = Square Int
-
-instance Element Square where
-  renderElement (Square size)
-    | size < 2 = ""
-    | otherwise = intercalate "\n" (top : middle ++ [bottom])
-    where
-      w = size * 2 - 2
-      top = "┌" ++ replicate w '─' ++ "┐"
-      middle = replicate (size - 2) ("│" ++ replicate w ' ' ++ "│")
-      bottom = "└" ++ replicate w '─' ++ "┘"
-
--- Helper to avoid wrapping with L
-square :: Int -> L
-square n = L (Square n)
+square :: Int -> View m
+square size
+  | size < 2  = ""
+  | otherwise = vstack (map text (top : middle ++ [bottom]))
+  where
+    w      = size * 2 - 2
+    top    = "┌" ++ replicate w '─' ++ "┐"
+    middle = replicate (size - 2) ("│" ++ replicate w ' ' ++ "│")
+    bottom = "└" ++ replicate w '─' ++ "┘"
 
 -- Use it like any other element
-putStrLn $ render $ row
-  [ square 3
-  , square 5
-  , square 7
-  ]
+putStrLn $ render $ row [square 3, square 5, square 7]
 ```
 ```
 ┌────┐ ┌────────┐ ┌────────────┐
@@ -463,8 +511,10 @@ putStrLn $ render $ row
                   └────────────┘
 ```
 
-## Generate elements from collections
-Elements are just values, so build them with normal list code:
+Attributes work on it like on anything else: `square 4 & fg ColorCyan`.
+
+## Collections
+Views are values, so ordinary list code builds them:
 ```haskell
 import Data.List (groupBy, sortOn)
 import Data.Function (on)
@@ -479,7 +529,7 @@ users =
   ]
 
 putStrLn $ render $ section "Users by Role"
-  [ layout
+  [ vstack
       [ box (userRole (head grp)) [ul [text (userName u) | u <- grp]]
       | grp <- groupBy ((==) `on` userRole) (sortOn userRole users)
       ]
@@ -496,16 +546,14 @@ putStrLn $ render $ section "Users by Role"
 └────────┘
 ```
 
-## Add color
-
-Color any element:
+## Colors
 
 ```haskell
-layout
-  [ withColor ColorRed $ text "The quick brown fox..."
-  , withColor ColorBrightCyan $ text "The quick brown fox..."
-  , underlineColored "~" ColorRed $ text "The quick brown fox..."
-  , margin "[INFO]" [withColor ColorCyan $ text "The quick brown fox..."]
+vstack
+  [ "The quick brown fox..." & fg ColorRed
+  , "The quick brown fox..." & fg ColorBrightCyan
+  , underline "The quick brown fox..." & glyph "~" & accent ColorRed
+  , "The quick brown fox..." & fg ColorCyan & margin "[INFO]"
   ]
 ```
 <p align="center">
@@ -522,7 +570,7 @@ ColorBlue
 ColorMagenta
 ColorCyan
 ColorWhite
-ColorBrightBlack      -- Bright 8
+ColorBrightBlack      -- ... and the other bright variants
 ColorBrightRed
 ColorBrightGreen
 ColorBrightYellow
@@ -532,41 +580,37 @@ ColorBrightCyan
 ColorBrightWhite
 ColorFull 196         -- 256-color palette (0-255)
 ColorTrue 255 128 0   -- 24-bit RGB
-ColorDefault          -- Conditional no-op
+ColorDefault          -- no color (charts pick one from their palette)
 ```
 
-### Make gradients
-
-The 256-color and true-color palettes are good for gradients:
+### Gradients
 
 ```haskell
-let palette   = tightRow $ map (\i -> withColor (ColorFull i) $ text "█") [16, 19..205]
-    redToBlue = tightRow $ map (\i -> withColor (ColorTrue i 100 (255 - i)) $ text "█") [0, 4..255]
-    greenFade = tightRow $ map (\i -> withColor (ColorTrue 0 (255 - i) i) $ text "█") [0, 4..255]
-    rainbow   = tightRow $ map colorBlock [0, 4..255]
-      where
-        colorBlock i =
-          let r = if i < 128 then i * 2 else 255
-              g = if i < 128 then 255 else (255 - i) * 2
-              b = if i > 128 then (i - 128) * 2 else 0
-          in withColor (ColorTrue r g b) $ text "█"
+let strip f xs = row [fg (f i) "█" | i <- xs] & gap 0
+    palette    = strip ColorFull [16, 19 .. 205]
+    redToBlue  = strip (\i -> ColorTrue i 100 (255 - i)) [0, 4 .. 255]
+    greenFade  = strip (\i -> ColorTrue 0 (255 - i) i) [0, 4 .. 255]
+    rainbow    = strip colorAt [0, 4 .. 255]
+    colorAt i =
+      let r = if i < 128 then i * 2 else 255
+          g = if i < 128 then 255 else (255 - i) * 2
+          b = if i > 128 then (i - 128) * 2 else 0
+      in ColorTrue r g b
 
-putStrLn $ render $ layout [palette, redToBlue, greenFade, rainbow]
+putStrLn $ render $ vstack [palette, redToBlue, greenFade, rainbow]
 ```
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/pix/layoutz-color-1.png" width="700">
 </p>
 
-## Style text
-
-Make any element bold, italic, underlined and so on:
+## Styles
 
 ```haskell
-layout
-  [ withStyle StyleBold $ text "The quick brown fox..."
-  , withColor ColorRed $ withStyle StyleBold $ text "The quick brown fox..."
-  , withStyle StyleReverse $ withStyle StyleItalic $ text "The quick brown fox..."
+vstack
+  [ "The quick brown fox..." & styleBold
+  , "The quick brown fox..." & styleBold & fg ColorRed
+  , "The quick brown fox..." & styleItalic & styleReverse
   ]
 ```
 <p align="center">
@@ -574,46 +618,44 @@ layout
 </p>
 
 ```haskell
-StyleBold
-StyleDim
-StyleItalic
-StyleUnderline
-StyleBlink
-StyleReverse
-StyleHidden
-StyleStrikethrough
-StyleDefault                  -- Conditional no-op
-StyleBold <> StyleItalic      -- Combine with <>
+styleBold
+styleDim
+styleItalic
+styleUnderline  -- the ANSI style; 'underline' draws a rule below instead
+styleBlink
+styleReverse
+styleHidden
+styleStrikethrough
 ```
 
-Combine several with `<>`:
+Chain them; they merge into a single escape code:
 
 ```haskell
-layout
-  [ withStyle (StyleBold <> StyleItalic <> StyleUnderline) $ text "The quick brown fox..."
-  , withStyle (StyleBold <> StyleReverse) $ text "The quick brown fox..."
+vstack
+  [ "The quick brown fox..." & styleBold & styleItalic & styleUnderline   -- ESC[1;3;4m
+  , "The quick brown fox..." & styleBold & styleReverse
   ]
 ```
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/pix/layoutz-styles-2.png" width="700">
 </p>
 
-And mix colors and styles:
+Colors chain the same way:
 
 ```haskell
-withColor ColorBrightYellow $ withStyle (StyleBold <> StyleItalic) $ text "The quick brown fox..."
+"The quick brown fox..." & styleBold & styleItalic & fg ColorBrightYellow
 ```
 
-## Draw charts and plots
+## Charts & Plots
 
-```
-plotLine        Series points label color
-plotPie         Slice value label color
-plotBar         BarItem value label color
-plotStackedBar  StackedBarGroup [BarItem] label
-plotHeatmap     HeatmapData rows rowLabels colLabels
-chart           [(label, value)]
-plotSparkline   [Double]
+```haskell
+plotLine       w h [Series points label color]
+plotPie        w h [Slice value label color]
+plotBar        w h [BarItem value label color]
+plotStackedBar w h [StackedBarGroup [BarItem] label]
+plotHeatmap    (HeatmapData rows rowLabels colLabels)  -- plotHeatmap' cellWidth for narrower cells
+chart          [(label, value)]
+plotSparkline  [Double]
 ```
 
 <details>
@@ -625,13 +667,13 @@ cosPts = [(x, cos (x * 0.15) * 5) | x <- [0 .. 60]]
 
 charts = vstack
   [ row
-      [ withBorder BorderRound $ box "plotLine"
+      [ panel "plotLine"
           [ plotLine 52 10
               [ Series sinPts "sin(x)" ColorBrightCyan
               , Series cosPts "cos(x)" ColorBrightMagenta
               ]
           ]
-      , withBorder BorderRound $ box "plotPie"
+      , panel "plotPie"
           [ plotPie 32 8
               [ Slice 50 "Liquor" ColorDefault, Slice 20 "Protein" ColorDefault
               , Slice 10 "Water" ColorDefault, Slice 20 "Fun" ColorDefault
@@ -639,13 +681,13 @@ charts = vstack
           ]
       ]
   , row
-      [ withBorder BorderRound $ box "plotBar"
+      [ panel "plotBar"
           [ plotBar 42 9
               [ BarItem 100 "Mon" ColorBrightBlue, BarItem 120 "Tue" ColorBrightMagenta
               , BarItem 110 "Wed" ColorBrightCyan, BarItem 85 "Thu" ColorBrightYellow
               ]
           ]
-      , withBorder BorderRound $ box "plotStackedBar"
+      , panel "plotStackedBar"
           [ plotStackedBar 42 7
               [ StackedBarGroup [BarItem 30 "Q1" ColorDefault, BarItem 20 "Q2" ColorDefault, BarItem 25 "Q3" ColorDefault] "2023"
               , StackedBarGroup [BarItem 35 "Q1" ColorDefault, BarItem 25 "Q2" ColorDefault, BarItem 30 "Q3" ColorDefault] "2024"
@@ -654,7 +696,7 @@ charts = vstack
           ]
       ]
   , row
-      [ withBorder BorderRound $ box "plotHeatmap"
+      [ panel "plotHeatmap"
           [ plotHeatmap' 5 $ HeatmapData
               [ [12, 15, 22, 28, 30, 25]
               , [14, 18, 25, 32, 35, 28]
@@ -665,12 +707,14 @@ charts = vstack
               ["6am", "9am", "12pm", "3pm", "6pm", "9pm"]
           ]
       , vstack
-          [ withBorder BorderRound $ box "chart" [chart [("Web", 10), ("Mobile", 20), ("API", 15)]]
-          , withBorder BorderRound $ box "plotSparkline"
-              [withColor ColorBrightGreen $ plotSparkline [1, 4, 2, 8, 5, 7, 3, 6, 9, 4, 6, 8, 5, 9]]
+          [ panel "chart" [chart [("Web", 10), ("Mobile", 20), ("API", 15)]]
+          , panel "plotSparkline"
+              [fg ColorBrightGreen $ plotSparkline [1, 4, 2, 8, 5, 7, 3, 6, 9, 4, 6, 8, 5, 9]]
           ]
       ]
   ]
+
+panel title body = box title body & border BorderRound
 
 putStrLn $ render charts
 ```
@@ -683,38 +727,55 @@ putStrLn $ render charts
   <sub><a href="../demos/shots/AllCharts.hs">AllCharts.hs</a></sub>
 </p>
 
-See also [Granite](https://github.com/mchav/granite) for terminal plots in Haskell, which inspired these.
+See also [Granite](https://github.com/mchav/granite) for terminal plots in Haskell - which was the
+inspiration here.
 
-## Build interactive apps
+## Interactive Apps
 
-`LayoutzApp` follows the [Elm Architecture](https://guide.elm-lang.org/architecture/), and your view is just an Element.
+`LayoutzApp` is the [Elm Architecture](https://guide.elm-lang.org/architecture/) with a layoutz
+`View` as the view.
 
 ```haskell
-data LayoutzApp state msg = LayoutzApp
-  { appInit          :: (state, Cmd msg)                 -- Initial state + startup command
-  , appUpdate        :: msg -> state -> (state, Cmd msg) -- Pure state transitions
-  , appSubscriptions :: state -> Sub msg                 -- Event sources
-  , appView          :: state -> L                       -- Render to UI
+data LayoutzApp model msg = LayoutzApp
+  { appInit          :: (model, Cmd msg)                 -- Initial model + startup command
+  , appUpdate        :: msg -> model -> (model, Cmd msg) -- Pure state transitions
+  , appSubscriptions :: model -> Sub msg                 -- Event sources
+  , appView          :: model -> View msg                -- Render to UI
   }
 ```
 
-Behind the scenes, three threads handle rendering (~30fps), timers and input, and state changes go through
-`appUpdate` one at a time. Press **ESC** to exit.
-
-### Change how the app runs
-
-Use `runAppWith` and override only the `AppOptions` fields you care about:
+No `Cmd`s or `Sub`s? Use `sandbox`:
 
 ```haskell
-runApp app                                                          -- Default options
-runAppWith defaultAppOptions { optAlignment = AppAlignCenter } app  -- Centered in terminal
-runInline app                                                       -- Animate in-place, no alt screen
+sandbox :: model -> (msg -> model -> model) -> (model -> View msg) -> LayoutzApp model msg
 ```
 
-`runInline` draws the app below whatever's already in the terminal instead of clearing the screen. Handy for progress
-bars and spinners in build scripts. Use `CmdExit` to quit from code.
+Background threads handle rendering (capped at `optMaxFps`, 60 by default), timers, input and
+commands. `appUpdate` runs on a single thread, so updates never race.
 
-The terminal width is detected once at startup.
+Press **ESC** to exit (see `optQuitKeys` below). Ctrl-C always quits.
+
+### Options
+
+```haskell
+runApp app                                                -- Full screen, default options
+run defaultOptions { optAlignment = AppAlignCenter } app  -- Centered; returns the final model
+runInline app                                             -- Animate in-place, no alt screen
+```
+
+```haskell
+data Options = Options
+  { optAlignment :: AppAlignment  -- AppAlignLeft (default), AppAlignCenter, AppAlignRight
+  , optInline    :: Bool          -- draw under the current output instead of full screen
+  , optQuitKeys  :: [Key]         -- default [KeyEscape, KeyCtrl 'D']
+  , optMaxFps    :: Int           -- frame cap, default 60; changes in between share a frame
+  }
+```
+
+`runInline` renders the app below existing terminal output without clearing the screen. Useful for embedding progress bars or spinners in build scripts... use `cmdQuit` to stop programmatically.
+
+On SIGWINCH a full-screen app asks the terminal for its size again (a cursor position report) and redraws,
+so `fill` and `sized` layouts follow the resize. On Windows the size is read once at startup.
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/inline-demo.gif" width="650">
@@ -722,7 +783,7 @@ The terminal width is detected once at startup.
 <sub><a href="examples/InlineBar.hs">InlineBar.hs</a></sub>
 </p>
 
-### Handle keys
+### Keys
 
 ```haskell
 -- Printable
@@ -747,30 +808,45 @@ KeyEnd
 
 -- Modifiers
 KeyCtrl Char        -- Ctrl+'C', Ctrl+'Q', etc.
-KeySpecial String   -- Other unrecognized sequences
+KeySpecial String   -- Everything else: F-keys, Ctrl-arrows, Alt-keys...
 ```
 
-### Subscribe to time and keys
+The decoder behind these is pure, if you want to test against raw bytes or read input yourself:
+
+```haskell
+parseInput :: String -> Maybe (Input, String)  -- first input + leftover, Nothing if incomplete
+parseInput "\ESC[Ax"  -- Just (InputKey KeyUp, "x")
+parseInput "\ESC[<0;10;5M"  -- Just (InputMouse (MouseEvent 0 (4, 9) True), "")
+```
+
+A lone `"\ESC"` is `Nothing` too: it only counts as Esc once nothing follows within ~50ms.
+
+### Subscriptions
 
 ```haskell
 subKeyPress (\key -> ...)    -- Keyboard input
 subEveryMs 100 msg           -- Periodic ticks (interval in ms)
-subBatch [sub1, sub2, ...]   -- Combine subscriptions
+subAnimationFrame Frame      -- Every frame, with the time in seconds; unsubscribe once nothing moves
+subNone                      -- Nothing
+sub1 <> sub2                 -- Combine (or mconcat [...]); every key handler sees every key
 ```
 
-### Run commands
+### Commands
 
 ```haskell
-CmdNone                                -- No effect
-CmdExit                                -- Quit the app gracefully
+cmdNone                                -- No effect
+cmdQuit                                -- Quit, after the other effects in the same command ran
 cmdFire (writeFile "log.txt" "entry")  -- Fire and forget IO
-cmdTask (readFile "data.txt")          -- IO that returns a message
-cmdAfterMs 500 msg                     -- Fire a message after delay (ms)
-CmdBatch [cmd1, cmd2, ...]             -- Combine multiple commands
+cmdTask (readFile "data.txt")          -- IO whose result comes back as a message
+cmdAfterMs 500 msg                     -- Send a message after a delay (ms)
+cmd1 <> cmd2                           -- Combine (or mconcat [...]); every message is delivered
 ```
+
+`View`, `Cmd` and `Sub` are `Functor`s, so a child component embeds with `fmap ChildMsg`.
 
 **Example: Logger with file I/O**
 ```haskell
+{-# LANGUAGE OverloadedStrings #-}
 import Layoutz
 
 data Msg = Log | Saved
@@ -778,29 +854,111 @@ data State = State { count :: Int, status :: String }
 
 loggerApp :: LayoutzApp State Msg
 loggerApp = LayoutzApp
-  { appInit = (State 0 "Ready", CmdNone)
+  { appInit = (State 0 "Ready", cmdNone)
   , appUpdate = \msg s -> case msg of
-      Log   -> (s { count = count s + 1 },
-                cmdFire $ appendFile "log.txt" ("Entry " <> show (count s) <> "\n"))
-      Saved -> (s { status = "Saved!" }, CmdNone)
+      Log   -> ( s { count = count s + 1 }
+               , cmdTask $ Saved <$ appendFile "log.txt" ("Entry " <> show (count s) <> "\n") )
+      Saved -> (s { status = "Saved!" }, cmdNone)
   , appSubscriptions = \_ -> subKeyPress $ \key -> case key of
       KeyChar 'l' -> Just Log
       _           -> Nothing
-  , appView = \s -> layout
+  , appView = \s -> vstack
       [ section "Logger" [text $ "Entries: " <> show (count s)]
       , text (status s)
       , ul ["'l' to log", "ESC to quit"]
       ]
   }
 
+main :: IO ()
 main = runApp loggerApp
 ```
 
-## Ask for input with `ask*`
+### Mouse
 
-Writing a whole Elm-style app just to ask for a name or pick a file gets tedious. The `ask*` functions give you
-one-shot prompts instead. Each one takes over the terminal for a moment, returns a value, and leaves a single line
-behind. `Nothing` means the user cancelled (Esc / Ctrl-C / Ctrl-D).
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+import Layoutz
+
+data Msg = Inc | Dec
+
+counter :: LayoutzApp Int Msg
+counter = sandbox 0 step $ \n ->
+  row [button "-" Dec, display n, button "+" Inc]
+    & onScroll (\d -> if d > 0 then Dec else Inc)
+  where
+    step Inc = (+ 1)
+    step Dec = subtract 1
+
+main :: IO ()
+main = runApp counter
+```
+
+```haskell
+onClick msg                         -- left click
+onScroll (\notches -> ...)          -- wheel: +1 per notch down, -1 up
+button "label" msg                  -- clickable label
+clickAt (0, 1) (appView counter 0)  -- Just Dec, no terminal needed
+```
+
+Clicks go to the innermost handler and bubble out from there. Mouse reporting is only switched on
+while something on screen wants it, so you can still select text otherwise. Full-screen apps only.
+
+<sub>[ClickDemo.hs](examples/ClickDemo.hs)</sub>
+
+### Focus
+
+Tab and Shift-Tab cycle through the `focusable` views, and clicking one focuses it. The first one
+starts out focused.
+
+```haskell
+box "services" [list] & focusable "services" & focusStyle (fg ColorCyan . border BorderDouble)
+```
+
+`focusStyle` is only drawn while the view has focus, so there's no focus state to keep in your model.
+
+Keys hit the focused view's `onKey` first, then any `onKey` outside a focusable, then `subKeyPress`,
+and stop at the first one that wants them.
+
+```haskell
+cmdFocus "logs"                      -- move focus from appUpdate
+subFocus Focused                     -- hear about it when focus moves
+pressKey (Just "logs") KeyDown view  -- what a key would send, no terminal needed
+focusOrder view                      -- the Tab order
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus.gif" width="600">
+  <br>
+  <sub><a href="examples/FocusDemo.hs">FocusDemo.hs</a></sub>
+</p>
+
+### Widgets
+
+A widget's state lives in your model. Its messages carry the new state, so `appUpdate` just stores
+it. Give widgets a height with `fill` or `fixedHeight`.
+
+```haskell
+data Msg = Moved (SelectList String) | Picked String | Scrolled Viewport
+
+-- selectList onMove onPick render state, viewport onScroll state lines
+selectList Moved Picked text (services m) & fill          -- arrows, wheel, click; Enter picks
+viewport Scrolled (logView m) (map text (logs m)) & fill  -- wheel, arrows, PgUp/PgDn
+
+selectListOf ["api", "worker"]  -- a new list
+selectedItem (services m)       -- Maybe String
+viewportBottom                  -- sticks to the bottom as lines come in (or viewportTop)
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/widgets.gif" width="600">
+  <br>
+  <sub><a href="examples/NapkinDemo.hs">NapkinDemo.hs</a></sub>
+</p>
+
+## Ask
+
+One-shot prompts, no app needed. Each `ask*` takes over the terminal briefly, returns a value,
+and leaves a single line behind. `Nothing` means the user cancelled (Esc / Ctrl-C / Ctrl-D).
 
 ```haskell
 import Layoutz
@@ -815,7 +973,7 @@ main = do
   riddle   <- askWrite "Pose a multi-line riddle" "This thing all things devours…" "" "Ctrl-D to save"
   member   <- askFilter "Search > " ["Bilbo", "Balin", "Dwalin", "Thorin", "Gandalf"] 8 id
   path     <- askFile "." 12
-  askPager longString 0 True
+  askPager longString 0 True   -- height 0 fills the terminal
   answer   <- askSpin "Awaking Smaug…" SpinnerDots (do threadDelay 1500000; pure (42 :: Int))
   pure ()
 ```
@@ -824,7 +982,7 @@ main = do
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-mini.gif" width="650">
 </p>
 
-They all run in IO, and return a Maybe when the user can cancel:
+Signatures:
 
 ```haskell
 askInput      prompt placeholder initial       -- IO (Maybe String)
@@ -838,10 +996,10 @@ askPager      content height lineNumbers       -- IO ()
 askSpin       label style task                 -- IO a
 ```
 
-## Show progress with `loader`
+## Loader
 
-Wrap a list with `loader` and you get a live progress bar while you run an IO action on each item. For work that
-could go on forever, `loaderStream` gives you a spinner with a running count.
+`loader` works like `mapM`, plus a live progress bar, and returns the results. For work of unknown
+length, `loaderStream` shows a spinner and a running count instead.
 
 ```haskell
 _ <- loader "Resizing" imageFiles resize
@@ -849,23 +1007,23 @@ _ <- loader "Inserting" rows insertRow
 _ <- loaderStream "Tailing" logLines indexLine
 ```
 
-Change the look with `loaderStyled` / `loaderStreamStyled`:
-```
-styleBlocks -- (default)
-styleBar
-styleAscii
-styleDots
-styleLine
-stylePipes
-LoaderStyle { .. } -- (custom)
+Pick a `LoaderStyle` with `loaderStyled` / `loaderStreamStyled`:
+```haskell
+loaderBlocks -- (default)
+loaderBar
+loaderAscii
+loaderDots
+loaderLine
+loaderPipes
+LoaderStyle { .. } -- your own
 ```
 
 ```haskell
-_ <- loaderStyled styleAscii "Reindexing" docIds reindex
-_ <- loaderStyled stylePipes "Crawling" urls fetch
+_ <- loaderStyled loaderAscii "Reindexing" docIds reindex
+_ <- loaderStyled loaderPipes "Crawling" urls fetch
 ```
 
-Every built-in style, then an endless stream:
+Every built-in style, then a stream:
 
 ```haskell
 import Layoutz
@@ -873,12 +1031,12 @@ import Control.Concurrent (threadDelay)
 
 main :: IO ()
 main = do
-  _ <- loaderStyled styleBlocks "Blocks " [1..60] (const (threadDelay 16000))
-  _ <- loaderStyled styleDots   "Dots   " [1..60] (const (threadDelay 16000))
-  _ <- loaderStyled styleLine   "Line   " [1..60] (const (threadDelay 16000))
-  _ <- loaderStyled stylePipes  "Pipes  " [1..60] (const (threadDelay 16000))
-  _ <- loaderStyled styleBar    "Bar    " [1..60] (const (threadDelay 16000))
-  _ <- loaderStyled styleAscii  "Ascii  " [1..60] (const (threadDelay 16000))
+  _ <- loaderStyled loaderBlocks "Blocks " [1..60] (const (threadDelay 16000))
+  _ <- loaderStyled loaderDots   "Dots   " [1..60] (const (threadDelay 16000))
+  _ <- loaderStyled loaderLine   "Line   " [1..60] (const (threadDelay 16000))
+  _ <- loaderStyled loaderPipes  "Pipes  " [1..60] (const (threadDelay 16000))
+  _ <- loaderStyled loaderBar    "Bar    " [1..60] (const (threadDelay 16000))
+  _ <- loaderStyled loaderAscii  "Ascii  " [1..60] (const (threadDelay 16000))
   _ <- loaderStream "Streaming" [1..90] (const (threadDelay 45000))
   pure ()
 ```
@@ -889,7 +1047,7 @@ main = do
 
 ## Examples
 
-Small snippets for everyday CLI chores, ready to copy.
+Copy-paste snippets for everyday CLI chores.
 
 <details>
 <summary>Print a deploy / status summary (<code>section</code> + <code>statusCard</code> + <code>kv</code>)</summary>
@@ -900,9 +1058,9 @@ import Layoutz
 main :: IO ()
 main = putStrLn $ render $ section "Deploy"
   [ row
-      [ withColor ColorGreen  $ statusCard "build"  "OK"
-      , withColor ColorGreen  $ statusCard "tests"  "142 ✓"
-      , withColor ColorYellow $ statusCard "deploy" "staging"
+      [ statusCard "build"  "OK"      & fg ColorGreen
+      , statusCard "tests"  "142 ✓"   & fg ColorGreen
+      , statusCard "deploy" "staging" & fg ColorYellow
       ]
   , kv [("commit", "a1b2c3d"), ("branch", "master"), ("by", "matt")]
   ]
@@ -910,20 +1068,20 @@ main = putStrLn $ render $ section "Deploy"
 </details>
 
 <details>
-<summary>Compiler-style error message (<code>margin</code> + <code>underline'</code>)</summary>
+<summary>Compiler-style error message (<code>margin</code> + <code>underline</code>)</summary>
 
 ```haskell
 import Layoutz
 
 main :: IO ()
-main = putStrLn $ render $ margin "error:"
-  [ text "type mismatch"
-  , row [text "let x: Int = ", underline' "^" (text "getString()")]
-  , text "  expected Int, found String"
-  ]
+main = putStrLn $ render $ vstack
+  [ "type mismatch"
+  , row ["let x: Int = ", underline "getString()" & glyph "^"]
+  , "  expected Int, found String"
+  ] & margin "error:"
 -- error: type mismatch
--- error: let x: Int = getString()
---                     ^^^^^^^^^^^^
+-- error: let x: Int =  getString()
+-- error:               ^^^^^^^^^^^
 -- error:   expected Int, found String
 ```
 </details>
@@ -997,16 +1155,16 @@ main = do
 
 ## Contributing
 
-You'll need [GHC](https://www.haskell.org/ghcup/) (8.10+) and [Cabal](https://www.haskell.org/cabal/).
+You need [GHC](https://www.haskell.org/ghcup/) and [Cabal](https://www.haskell.org/cabal/). Layoutz needs `text >= 2.1.2`, so to use `Layoutz.hs` as a single file your GHC has to ship that (9.10.3 does).
 
 ```bash
 make build     # build library
 make test      # run tests
 make repl      # GHCi with layoutz loaded
-make clean     # clean build artifacts
+make bench     # layoutz vs Bubble Tea, Brick and ratatui
 ```
 
-Fork, make your change, `make test`, open a PR. Keep it zero-dep.
+Fork, make your change, `make test`, open a PR. Keep it to GHC's boot packages.
 
 ## Inspiration
-- Original Scala [layoutz](https://github.com/mattlianje/layoutz)
+- Original Scala [layoutz](https://github.com/mattlianje/layoutz/tree/master/layoutz)

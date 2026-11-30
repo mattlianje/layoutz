@@ -14,9 +14,10 @@ out/
 bundles/
 
 layoutz-hs/dist-newstyle/
+layoutz-hs/bench/brick/dist-newstyle/
+layoutz-hs/bench/bubbletea/bubbletea
+layoutz-hs/bench/ratatui/target/
 
-layoutz-ts/node_modules/
-layoutz-ts/dist/
 
 layoutz-ocaml/_build/
 layoutz-ocaml/*.install
