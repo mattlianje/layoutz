@@ -218,25 +218,25 @@ BorderNone                    -- No borders
 
 #### Stacking & rows
 ```haskell
-vstack ["First", "Second", "Third"]          -- vertical
+vstack ["First", "Second", "Third"]
 -- First
 -- Second
 -- Third
 
-row ["Left", "Middle", "Right"]              -- horizontal, one space apart
+row ["Left", "Middle", "Right"]
 -- Left Middle Right
 
 row [vstack ["A", "B"], vstack ["C", "D"]] & gap 2
 -- A  C
 -- B  D
 
-row ["A", "B", "C"] & gap 0                  -- no spacing
+row ["A", "B", "C"] & gap 0
 -- ABC
 ```
 
 #### Spacing & rules
 ```haskell
-vstack ["Line 1", br, "Line 2"]              -- br is a blank line
+vstack ["Line 1", br, "Line 2"]
 
 hr                          -- default ──────────...
 hr & glyph "~"              -- custom char
