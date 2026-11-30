@@ -7,9 +7,7 @@
 **Simple, beautiful CLI output**
 
 A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots, and inline or
-full-screen Elm-style TUIs in pure Haskell. Drop [Layoutz.hs](layoutz-hs/Layoutz.hs) into your project and use it like a
-header file.
-
+full-screen Elm-style TUIs in pure Haskell. You can use [Layoutz.hs](layoutz-hs/Layoutz.hs) like a header file.
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase.gif" width="600">
   <br>
