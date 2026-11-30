@@ -54,7 +54,7 @@ import Layoutz
      - The runtime has some little niceties built-in like common cmd's for IO, timers, and a key input handler.
 - But at the end of the day, you can use layoutz merely to structure Strings (without any of the TUI stuff).
 
-## TUIs
+## Build TUIs
 Just fill in a **LayoutzApp**, then call `runApp`:
 ```haskell
 data LayoutzApp model msg = LayoutzApp
@@ -82,7 +82,7 @@ finder in a short file:
   <sub><a href="examples/TileDemo.hs">TileDemo.hs</a></sub>
 </p>
 
-## Plots
+## Draw plots
 ```haskell
 let sinePoints = [(x, sin x * 5) | x <- [0, 0.15 .. 7.5]]
 plotLine 50 12 [Series sinePoints "sin(x)" ColorBrightCyan]
@@ -91,7 +91,7 @@ plotLine 50 12 [Series sinePoints "sin(x)" ColorBrightCyan]
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts.png" width="600">
 </p>
 
-## Prompts
+## Prompt the user
 You often want one-shot CLI prompts with pickers, file pickers, fuzzy-finders, pagers, etc... without dropping
 down into Elm-territory to make them. This is why layoutz has the `ask*` helpers.
 ```haskell
@@ -108,7 +108,7 @@ quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
   <sub><a href="examples/AskDemo.hs">AskDemo.hs</a></sub>
 </p>
 
-## Progress
+## Show progress bars
 Wrap any list with `loader` for a live bar, or use `loaderStream` for a spinner. Works in any script that writes to stdout.
 ```haskell
 _ <- loader "Resizing" files resize
@@ -140,17 +140,17 @@ How it's measured and the full table are in [bench/](bench/README.md).
 
 ## Reference
 
-- [Core Concepts](#core-concepts)
+- [Core concepts](#core-concepts)
 - [Borders](#borders)
 - [Elements](#elements)
   - [Layout](#layout)
   - [Content](#content)
-- [Custom Elements](#custom-elements)
-- [Collections](#collections)
+- [Custom elements](#custom-elements)
+- [Views from data](#views-from-data)
 - [Colors](#colors)
 - [Styles](#styles)
-- [Charts & Plots](#charts--plots)
-- [Interactive Apps](#interactive-apps)
+- [Charts & plots](#charts--plots)
+- [Interactive apps](#interactive-apps)
   - [Options](#options)
   - [Keys](#keys)
   - [Subscriptions](#subscriptions)
@@ -158,14 +158,13 @@ How it's measured and the full table are in [bench/](bench/README.md).
   - [Mouse](#mouse)
   - [Focus](#focus)
   - [Widgets](#widgets)
-- [Ask](#ask)
-- [Loader](#loader)
+- [Prompts](#prompts)
+- [Progress bars](#progress-bars)
 - [Examples](#examples)
-- [Upgrading from 0.x](#upgrading-from-0x)
 
 
 
-## Core Concepts
+## Core concepts
 - Everything is a `View m`, and `render` turns it into a `String`
 - Your own elements are just functions that return a `View m`
 - `m` is what a view sends when it's [clicked](#mouse)... `button "+" Inc` is a `View Msg`.
@@ -322,7 +321,7 @@ vstack
 
 ### Content
 
-#### Basics
+#### Text, sections & key-values
 ```haskell
 text "hello"
 "hello"                                        -- same, with OverloadedStrings
@@ -439,7 +438,7 @@ spinner "Loading" frame SpinnerGrow     -- ▏ ▎ ▍ ▌ ▋ ▊ ▉ █ ▉ �
 spinner "Loading" frame SpinnerArrow    -- ← ↖ ↑ ↗ → ↘ ↓ ↙
 ```
 
-#### Inline Images
+#### Inline images
 
 Inline raster images via the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
 An image takes up exactly the number of cells you give it, so you can put it in boxes, rows
@@ -485,7 +484,7 @@ putStrLn $ render $ box "gradient" [kittyRGBA pixels w h 18 9]
 
 You'll need a terminal that supports kitty graphics (kitty, WezTerm, Ghostty).
 
-## Custom Elements
+## Custom elements
 
 A custom element is just a function that returns a `View`. Build it from other views, or
 from lines of text you draw yourself:
@@ -516,7 +515,7 @@ putStrLn $ render $ row [square 3, square 5, square 7]
 
 And you can style it like anything else: `square 4 & fg ColorCyan`.
 
-## Collections
+## Views from data
 You can build views with plain list code:
 ```haskell
 import Data.List (groupBy, sortOn)
@@ -650,7 +649,7 @@ You can mix colors into the chain too:
 "The quick brown fox..." & styleBold & styleItalic & fg ColorBrightYellow
 ```
 
-## Charts & Plots
+## Charts & plots
 
 ```haskell
 plotLine       w h [Series points label color]
@@ -741,7 +740,7 @@ putStrLn $ render charts
 See also [Granite](https://github.com/mchav/granite) for terminal plots in Haskell - which was the
 inspiration here.
 
-## Interactive Apps
+## Interactive apps
 
 `LayoutzApp` is the [Elm Architecture](https://guide.elm-lang.org/architecture/) with a layoutz
 `View` as the view.
@@ -973,7 +972,7 @@ viewportBottom                  -- sticks to the bottom (or viewportTop)
   <sub><a href="examples/NapkinDemo.hs">NapkinDemo.hs</a></sub>
 </p>
 
-## Ask
+## Prompts
 
 One-shot prompts, no app needed. Each `ask*` takes over the terminal briefly, returns a value,
 and leaves a single line behind. `Nothing` means the user cancelled (Esc / Ctrl-C / Ctrl-D).
@@ -1017,7 +1016,7 @@ askPager      content height lineNumbers       -- IO ()
 askSpin       label style task                 -- IO a
 ```
 
-## Loader
+## Progress bars
 
 `loader` works like `mapM`, plus a live progress bar, and returns the results. For work of unknown
 length, `loaderStream` shows a spinner and a running count instead.
