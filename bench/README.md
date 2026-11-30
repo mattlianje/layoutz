@@ -14,7 +14,7 @@ the human eye can't tell them apart. They are mature and well tuned, which is
 what makes them good lighthouses: fixed points to steer by as we optimize the
 layoutz runtime.
 
-`make bench` (from `layoutz-hs/`, Linux only) re-runs everything and rewrites
+`make bench` (Linux only) re-runs everything and rewrites
 the chart and the table below. Lower is better everywhere.
 
 <!-- results:start, written by `make bench`, edits in here are lost -->

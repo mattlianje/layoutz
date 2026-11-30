@@ -1,5 +1,5 @@
 //> using scala 3.3.7
-//> using file ../../layoutz/src/Layoutz.scala
+//> using file ../../layoutz-scala/src/Layoutz.scala
 import layoutz._
 
 /* Define layouts */

@@ -10,7 +10,7 @@ Set Padding 10
 Set Framerate 30
 
 Hide
-Type `cd layoutz-hs && cabal -v0 build tile-demo && $(cabal list-bin tile-demo)`
+Type `cabal -v0 build tile-demo && $(cabal list-bin tile-demo)`
 Enter
 Wait+Screen@10m /Try:/
 Sleep 500ms

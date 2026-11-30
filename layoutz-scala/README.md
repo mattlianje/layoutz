@@ -14,11 +14,11 @@ Also in [Haskell](../README.md), [OCaml](../layoutz-ocaml), [Clojure](../layoutz
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-mini.gif" width="600">
   <br>
-  <sub><a href="../examples/ShowcaseApp.scala">ShowcaseApp.scala</a></sub>
+  <sub><a href="examples/ShowcaseApp.scala">ShowcaseApp.scala</a></sub>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-demo-repl.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-demo-repl.png" width="600">
 </p>
 
 ## Features
@@ -71,7 +71,7 @@ File I/O, HTTP, clipboard, timers and file watching come built in.
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
   <br>
-  <sub><a href="../examples/ShowcaseApp.scala">ShowcaseApp.scala</a></sub>
+  <sub><a href="examples/ShowcaseApp.scala">ShowcaseApp.scala</a></sub>
 </p>
 
 ## Draw plots
@@ -80,7 +80,7 @@ val sin = (0 to 50).map(i => (i.toDouble, math.sin(i * 0.15) * 5))
 plot(width = 50, height = 12)(Series(sin, "sin(x)").color(Color.BrightCyan))
 ```
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-charts.png" width="600">
 </p>
 
 ## Prompt the user
@@ -100,7 +100,7 @@ val ok   = Ask.confirm("Save profile?")
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-profile.gif" width="600">
   <br>
-  <sub><a href="../examples/AskProfile.scala">AskProfile.scala</a></sub>
+  <sub><a href="examples/AskProfile.scala">AskProfile.scala</a></sub>
 </p>
 
 ## Show progress bars
@@ -111,9 +111,9 @@ for (line <- loader.stream("Tailing", logLines())) index(line)
 val n = Ask.spin("Awaking Smaug…") { Thread.sleep(1500); 42 }
 ```
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/loader-demo.gif" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/loader-demo.gif" width="600">
   <br>
-  <sub><a href="../examples/LoaderExample.scala">LoaderExample.scala</a></sub>
+  <sub><a href="examples/LoaderExample.scala">LoaderExample.scala</a></sub>
 </p>
 
 
@@ -404,7 +404,7 @@ vstack(
 ).putStrLn
 ```
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/kitty-sakuraba.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/kitty-sakuraba.png" width="600">
 </p>
 
 Or build one straight from raw RGBA pixels with `kittyRGBA`:
@@ -425,7 +425,7 @@ val pic = kittyRGBA(pixels, pxW = w, pxH = h, cols = 18, rows = 9)
 box("gradient")(pic).putStrLn
 ```
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/kitty-raw.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/kitty-raw.png" width="600">
 </p>
 
 You'll need a terminal that supports it (kitty, WezTerm, Ghostty).
@@ -507,7 +507,7 @@ box()("warning").bg(Color.Yellow)
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-colours-2.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-colours-2.png" width="600">
 </p>
 
 ```scala
@@ -551,7 +551,7 @@ layout(palette, redToBlue, greenFade, rainbow)
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-colours-1.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-colours-1.png" width="600">
 </p>
 
 ### Style text
@@ -562,7 +562,7 @@ layout(palette, redToBlue, greenFade, rainbow)
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-styles-1.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-styles-1.png" width="600">
 </p>
 
 ```scala
@@ -579,7 +579,7 @@ Style.Bold ++ Style.Italic  // combine with ++
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-styles-2.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-styles-2.png" width="600">
 </p>
 
 ## Draw charts and plots
@@ -654,7 +654,7 @@ println(charts.render)
 </details>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts-all.png" width="700">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-charts-all.png" width="700">
   <br>
   <sub><a href="../demos/shots/AllCharts.scala">AllCharts.scala</a></sub>
 </p>
@@ -790,7 +790,7 @@ val answer = Ask.spin("Awaking Smaug…") { Thread.sleep(1500); 42 }
 <p align="center">
 <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-mini.gif" width="600">
 <br>
-<sub><a href="../examples/AskMini.scala">AskMini.scala</a></sub>
+<sub><a href="examples/AskMini.scala">AskMini.scala</a></sub>
 </p>
 
 Each one just returns the result:
@@ -856,9 +856,9 @@ for (_ <- loader.stream("Streaming", it).styled(spinner = SpinnerStyle.Dots)) Th
 ```
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/loader-demo.gif" width="600">
+<img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/loader-demo.gif" width="600">
 <br>
-<sub><a href="../examples/LoaderExample.scala">LoaderExample.scala</a></sub>
+<sub><a href="examples/LoaderExample.scala">LoaderExample.scala</a></sub>
 </p>
 
 

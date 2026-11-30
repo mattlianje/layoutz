@@ -14,7 +14,7 @@ Set Padding 10
 Set Framerate 30
 
 Hide
-Type `(cd layoutz-hs && cabal -v0 build napkin-demo) && NARROW=46 python3 demos/focus-resize.py "$(cd layoutz-hs && cabal list-bin napkin-demo)"`
+Type `cabal -v0 build napkin-demo && NARROW=46 python3 demos/focus-resize.py "$cabal list-bin napkin-demo"`
 Enter
 Wait+Screen@10m /waves/
 Sleep 500ms

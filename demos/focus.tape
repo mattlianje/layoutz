@@ -11,7 +11,7 @@ Set Padding 16
 Set Framerate 30
 
 Hide
-Type `(cd layoutz-hs && cabal -v0 build focus-demo) && clear && $(cd layoutz-hs && cabal list-bin focus-demo)`
+Type `cabal -v0 build focus-demo && clear && $cabal list-bin focus-demo`
 Enter
 Wait+Screen@5m /focus demo/
 Sleep 300ms

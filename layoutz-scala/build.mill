@@ -22,18 +22,16 @@ trait LayoutzPublishModule extends SonatypeCentralPublishModule {
 }
 
 trait LayoutzSourceModule extends CrossScalaModule {
-  def layoutzRoot = Task.Source(moduleDir / os.up)
   def platformDirs: Seq[String]
 
-  override def sources = Task {
-    val base = layoutzRoot().path
-    PathRef(base / "src") +: platformDirs.map(d => PathRef(base / s"src-$d"))
-  }
+  // Sources live at the root of layoutz-scala/, next to build.mill
+  override def sources = Task.Sources(
+    (Seq("src") ++ platformDirs.map(d => s"src-$d")).map(d => moduleDir / os.up / os.up / d)*
+  )
 
-  def testSources = Task {
-    val base = layoutzRoot().path / "test"
-    PathRef(base / "src") +: platformDirs.map(d => PathRef(base / s"src-$d"))
-  }
+  def testSources = Task.Sources(
+    (Seq("src") ++ platformDirs.map(d => s"src-$d")).map(d => moduleDir / os.up / os.up / "test" / d)*
+  )
 }
 
 object layoutz extends Module {

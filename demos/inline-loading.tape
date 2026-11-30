@@ -8,7 +8,7 @@ Set Padding 10
 Set Framerate 60
 
 Hide
-Type "cd layoutz-hs && cabal build inline-loading-demo"
+Type "cabal build inline-loading-demo"
 Enter
 Sleep 30s
 Type "clear"

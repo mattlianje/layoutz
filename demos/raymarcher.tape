@@ -8,7 +8,7 @@ Set Padding 10
 Set Framerate 60
 
 Hide
-Type "./mill -i layoutz.jvm[3.3.7].console"
+Type "cd layoutz-scala && ./mill -i layoutz.jvm[3.3.7].console"
 Enter
 Sleep 30s
 Type ":load examples/RayMarcher.scala"

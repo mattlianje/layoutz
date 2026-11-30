@@ -1,5 +1,5 @@
 //> using scala 3.3.7
-//> using file ../../layoutz/src/Layoutz.scala
+//> using file ../../layoutz-scala/src/Layoutz.scala
 import layoutz._
 
 val sin = (0 to 60).map(i => (i.toDouble, math.sin(i * 0.15) * 5))

@@ -8,7 +8,7 @@
 
 A tiny, zero-dep lib for building composable ANSI strings, terminal plots, and interactive Elm-style TUIs in pure OCaml.
 
-Also in [Scala](https://github.com/mattlianje/layoutz/tree/master/layoutz), [Haskell](https://github.com/mattlianje/layoutz/tree/master/layoutz-hs)
+Also in [Scala](https://github.com/mattlianje/layoutz/tree/master/layoutz-scala), [Haskell](https://github.com/mattlianje/layoutz)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-ocaml/pix/layoutz-ocaml-demo.png" width="700">

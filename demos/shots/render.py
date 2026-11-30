@@ -7,7 +7,7 @@ Render README screenshots of layoutz demos.
     render.py --output-only Charts.scala out.png  # program output only
 
 Sources may be Scala (.scala, run with scala-cli) or Haskell (.hs, run with
-runghc against layoutz-hs/Layoutz.hs).
+runghc against Layoutz.hs).
 
 Needs scala-cli or runghc, rsvg-convert and the JetBrains Mono NL font.
 """
@@ -59,7 +59,7 @@ LANGS = {
         main=r'^@main def \w+\s*=\s*',
     ),
     'haskell': dict(
-        run=lambda src: ['runghc', f'--ghc-arg=-i{ROOT}/layoutz-hs', '--ghc-arg=-w', src],
+        run=lambda src: ['runghc', f'--ghc-arg=-i{ROOT}', '--ghc-arg=-w', src],
         shell=lambda name: f'runghc {name}',
         ps1='ghci> ', ps2='    | ', window='1:ghci*', filetype='haskell',
         keywords={'import', 'let', 'in', 'if', 'then', 'else', 'where', 'do', 'case', 'of', 'data'},

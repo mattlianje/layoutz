@@ -13,10 +13,9 @@ out/
 
 bundles/
 
-layoutz-hs/dist-newstyle/
-layoutz-hs/bench/brick/dist-newstyle/
-layoutz-hs/bench/bubbletea/bubbletea
-layoutz-hs/bench/ratatui/target/
+dist-newstyle/
+bench/bubbletea/bubbletea
+bench/ratatui/target/
 
 
 layoutz-ocaml/_build/

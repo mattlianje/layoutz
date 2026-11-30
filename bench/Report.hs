@@ -83,7 +83,7 @@ splice new old = case break isStart (lines old) of
       , "what makes them good lighthouses: fixed points to steer by as we optimize the"
       , "layoutz runtime."
       , ""
-      , "`make bench` (from `layoutz-hs/`, Linux only) re-runs everything and rewrites"
+      , "`make bench` (Linux only) re-runs everything and rewrites"
       , "the chart and the table below. Lower is better everywhere."
       , ""
       ]

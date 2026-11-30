@@ -9,7 +9,7 @@ if ! command -v vhs >/dev/null 2>&1; then
 fi
 
 echo "Building layoutz (publishLocal)..."
-./mill layoutz.jvm[3.3.7].publishLocal
+(cd layoutz-scala && ./mill layoutz.jvm[3.3.7].publishLocal)
 
 if [ -n "$1" ]; then
   tapes="demos/$1.tape"

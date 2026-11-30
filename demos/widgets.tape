@@ -10,7 +10,7 @@ Set Padding 16
 Set Framerate 30
 
 Hide
-Type `(cd layoutz-hs && cabal -v0 build napkin-demo) && clear && $(cd layoutz-hs && cabal list-bin napkin-demo)`
+Type `cabal -v0 build napkin-demo && clear && $cabal list-bin napkin-demo`
 Enter
 Wait+Screen@5m /waves/
 Sleep 300ms
