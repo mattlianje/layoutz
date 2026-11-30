@@ -54,7 +54,7 @@ import Layoutz
      - The runtime has some little niceties built-in like common cmd's for IO, timers, and a key input handler.
 - But at the end of the day, you can use layoutz merely to structure Strings (without any of the TUI stuff).
 
-## vs Brick
+## Layoutz vs Brick
 [Brick](https://github.com/jtdaugherty/brick) is a mighty and tested library,
 where you will find more prior art. Layoutz aims to do some things differently:
 - One header file with no deps you can easily vendor for yourself
