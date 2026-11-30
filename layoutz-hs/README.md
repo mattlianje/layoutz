@@ -900,26 +900,31 @@ button "label" msg                  -- clickable label
 clickAt (0, 1) (appView counter 0)  -- Just Dec, no terminal needed
 ```
 
-- A click goes to the innermost handler, then bubbles out.
-- Mouse reporting is on only while something on screen handles it, so text selection still works.
-- Full-screen apps only.
+Clicks go to the innermost handler and bubble out from there. Mouse reporting is only switched on
+while something on screen wants it, so you can still select text otherwise. Full-screen apps only.
 
 <sub>[ClickDemo.hs](examples/ClickDemo.hs)</sub>
 
 ### Focus
 
-`focusable` marks a view that can hold the keyboard. Tab, Shift-Tab and clicks move focus; the
-first one starts focused.
+Tab and Shift-Tab cycle through the `focusable` views, and clicking one focuses it. The first one
+starts out focused.
 
 ```haskell
 box "services" [list] & focusable "services" & focusStyle (fg ColorCyan . border BorderDouble)
 ```
 
-- Keys go to `onKey` handlers in the focused view, then outside any focusable, then `subKeyPress`.
-  The first that handles a key keeps it.
-- `focusStyle` applies only while focused; your model doesn't track focus.
-- `cmdFocus "logs"` moves focus, `subFocus Focused` reports it.
-- `pressKey (Just "logs") KeyDown view` and `focusOrder view` test it without a terminal.
+`focusStyle` is only drawn while the view has focus, so there's no focus state to keep in your model.
+
+Keys hit the focused view's `onKey` first, then any `onKey` outside a focusable, then `subKeyPress`,
+and stop at the first one that wants them.
+
+```haskell
+cmdFocus "logs"                      -- move focus from appUpdate
+subFocus Focused                     -- hear about it when focus moves
+pressKey (Just "logs") KeyDown view  -- what a key would send, no terminal needed
+focusOrder view                      -- the Tab order
+```
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus.gif" width="600">
@@ -929,8 +934,8 @@ box "services" [list] & focusable "services" & focusStyle (fg ColorCyan . border
 
 ### Widgets
 
-Widget state lives in your model. Each message carries the widget's next state, so `appUpdate`
-just stores it. Size them with `fill` or `fixedHeight`.
+A widget's state lives in your model. Its messages carry the new state, so `appUpdate` just stores
+it. Give widgets a height with `fill` or `fixedHeight`.
 
 ```haskell
 data Msg = Moved (SelectList String) | Picked String | Scrolled Viewport
@@ -941,7 +946,7 @@ viewport Scrolled (logView m) (map text (logs m)) & fill  -- wheel, arrows, PgUp
 
 selectListOf ["api", "worker"]  -- a new list
 selectedItem (services m)       -- Maybe String
-viewportBottom                  -- follows new lines; viewportTop starts at the top
+viewportBottom                  -- sticks to the bottom as lines come in (or viewportTop)
 ```
 
 <p align="center">
