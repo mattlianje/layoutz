@@ -35,12 +35,4 @@ Last run: 2026-11-08
 | brick 3.0 | 1.86 ms | 0.0% | 12.4 / 15.2 ms | 50.4% | 1019 KiB/s | 14.0 / 14.4 MiB |
 | ratatui v0.30.2 | 0.20 ms | 0.0% | 2.1 / 2.4 ms | 21.0% | 196 KiB/s | 3.5 / 3.6 MiB |
 
-- render: one frame to text (Brick: to vty spans, ratatui: to a cell buffer, neither renders plain text)
-- idle CPU: nothing changing
-- key -> screen: keypress to first byte of the next frame
-- busy: model changes every 10ms, output is bytes the terminal has to parse
-- busy: layoutz and Bubble Tea draw at most 60 fps, Brick and ratatui draw every change (~100 fps)
-- mem: RSS incl. runtime and binary, peak is the high-water mark while busy
-- CPU is % of one core, multi-threaded programs (Go, -threaded GHC) can go over 100%
-
 <!-- results:end -->

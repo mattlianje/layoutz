@@ -34,7 +34,6 @@ data Run = Run
   , runCharts  :: [Chart]
   , runHeaders :: [String]
   , runRows    :: [[String]]
-  , runNotes   :: [String]
   }
 
 save :: FilePath -> Run -> IO ()
@@ -95,8 +94,6 @@ section date machine run = concat
   , map ("- " <>) (machine <> [runSetup run])
   , ["", "![bench results](" <> svgFile <> ")", ""]
   , map mdRow (headers : map (const "---") headers : runRows run)
-  , [""]
-  , map ("- " <>) (runNotes run)
   , ["", endMarker]
   ]
   where

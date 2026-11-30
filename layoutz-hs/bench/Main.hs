@@ -177,7 +177,6 @@ benchmark others out = do
     , runCharts  = charts results
     , runHeaders = headers
     , runRows    = tableRows results
-    , runNotes   = notes
     }
   forM_ (filter (`notElem` measured) otherNames) $ \name ->
     putStrLn ("\n" <> name <> " was not measured, `make bench` builds it: " <> needs name)
