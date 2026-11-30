@@ -7,11 +7,11 @@
 **Simple, beautiful CLI output**
 
 A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots, and inline or
-full-screen Elm-style TUIs in pure Haskell. You can use [Layoutz.hs](Layoutz.hs) like a header file.
+full-screen Elm-style TUIs in pure Haskell. You can use [Layoutz.hs](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/Layoutz.hs) like a header file.
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase.gif" width="600">
   <br>
-  <sub><a href="examples/ShowcaseApp.hs">ShowcaseApp.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/ShowcaseApp.hs">ShowcaseApp.hs</a></sub>
 </p>
 
 <p align="center">
@@ -70,7 +70,7 @@ any element can be made [clickable](#mouse)...
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
   <br>
-  <sub><a href="examples/ShowcaseApp.hs">ShowcaseApp.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/ShowcaseApp.hs">ShowcaseApp.hs</a></sub>
 </p>
 
 It scales up to fancier things too, like a tiling workspace with splits, zoom, focus and a fuzzy
@@ -79,7 +79,7 @@ finder in a short file:
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile-finder.gif" width="600">
   <br>
-  <sub><a href="examples/TileDemo.hs">TileDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/TileDemo.hs">TileDemo.hs</a></sub>
 </p>
 
 ## Draw plots
@@ -105,7 +105,7 @@ quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-mini.gif" width="600">
   <br>
-  <sub><a href="examples/AskDemo.hs">AskDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/AskDemo.hs">AskDemo.hs</a></sub>
 </p>
 
 ## Show progress bars
@@ -133,10 +133,10 @@ where you will find more prior art. Layoutz aims to do some things differently:
 Layoutz is fast (5X faster than Go's Bubbletea) and nimble, with a low memory footprint. The same dashboard drawn by layoutz, Bubble Tea, Brick and ratatui
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/bench/results.svg" width="700">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/bench/results.svg" width="700">
 </p>
 
-How it's measured and the full table are in [bench/](bench/README.md).
+How it's measured and the full table are in [bench/](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/bench/README.md).
 
 ## Reference
 
@@ -271,7 +271,7 @@ sized (\w h -> plotLine (w - 8) (h - 2) series) & fill
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-resize.gif" width="600">
   <br>
-  <sub><a href="examples/FocusDemo.hs">FocusDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/FocusDemo.hs">FocusDemo.hs</a></sub>
 </p>
 
 #### Overlays
@@ -734,7 +734,7 @@ putStrLn $ render charts
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts-all.png" width="700">
   <br>
-  <sub><a href="demos/shots/AllCharts.hs">AllCharts.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/demos/shots/AllCharts.hs">AllCharts.hs</a></sub>
 </p>
 
 See also [Granite](https://github.com/mchav/granite) for terminal plots in Haskell - which was the
@@ -792,7 +792,7 @@ On Windows the size is only read at startup.
 <p align="center">
 <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/inline-demo.gif" width="650">
 <br>
-<sub><a href="examples/InlineBar.hs">InlineBar.hs</a></sub>
+<sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/InlineBar.hs">InlineBar.hs</a></sub>
 </p>
 
 ### Keys
@@ -916,7 +916,7 @@ clickAt (0, 1) (appView counter 0)  -- Just Dec, no terminal needed
 
 Clicks go to the innermost handler and bubble up. Full-screen apps only.
 
-<sub>[ClickDemo.hs](examples/ClickDemo.hs)</sub>
+<sub>[ClickDemo.hs](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/ClickDemo.hs)</sub>
 
 ### Focus
 
@@ -943,7 +943,7 @@ focusOrder view                      -- the Tab order
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus.gif" width="600">
   <br>
-  <sub><a href="examples/FocusDemo.hs">FocusDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/FocusDemo.hs">FocusDemo.hs</a></sub>
 </p>
 
 ### Widgets
@@ -969,7 +969,7 @@ viewportBottom                  -- sticks to the bottom (or viewportTop)
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/widgets.gif" width="600">
   <br>
-  <sub><a href="examples/NapkinDemo.hs">NapkinDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/NapkinDemo.hs">NapkinDemo.hs</a></sub>
 </p>
 
 ## Prompts
@@ -1185,4 +1185,4 @@ make bench     # layoutz vs Bubble Tea, Brick and ratatui
 Fork, make your change, `make test`, open a PR. Keep it to GHC's boot packages.
 
 ## Inspiration
-- Original Scala [layoutz](layoutz-scala)
+- Original Scala [layoutz](https://github.com/mattlianje/layoutz/tree/master/layoutz-scala)

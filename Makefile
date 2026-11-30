@@ -4,12 +4,12 @@ VERSION := 0.3.3.0
 BUNDLE_DIR := bundles
 
 build:
-	cabal build
+	cabal build all
 
 test:
-	cabal test --test-show-details=streaming
+	cabal test all --test-show-details=streaming
 
-# layoutz vs Bubble Tea, Brick and ratatui, see bench/README.md.
+# layoutz vs Bubble Tea, Brick and ratatui, see layoutz-hs/bench/README.md.
 # Bubble Tea needs Go 1.21+ (newest ~/sdk/go*/bin/go, else `go`, or GO=...),
 # ratatui needs cargo (or CARGO=...). Anything that fails to build is skipped.
 GO ?= $(or $(shell ls $(HOME)/sdk/go*/bin/go 2>/dev/null | sort -V | tail -n 1),go)
@@ -18,19 +18,19 @@ BENCH_BIN := $(CURDIR)/dist-newstyle/bench
 
 bench:
 	@mkdir -p $(BENCH_BIN); others=""; \
-	if (cd bench/bubbletea && $(GO) build -o $(BENCH_BIN)/bubbletea-dashboard .); then \
+	if (cd layoutz-hs/bench/bubbletea && $(GO) build -o $(BENCH_BIN)/bubbletea-dashboard .); then \
 		others="$$others --bubbletea $(BENCH_BIN)/bubbletea-dashboard"; \
 	else echo "Could not build bench/bubbletea, leaving Bubble Tea out."; fi; \
-	if (cd bench/brick && cabal build -v0 && cp "$$(cabal list-bin brick-dashboard)" $(BENCH_BIN)/brick-dashboard); then \
+	if (cd layoutz-hs/bench/brick && cabal build -v0 && cp "$$(cabal list-bin brick-dashboard)" $(BENCH_BIN)/brick-dashboard); then \
 		others="$$others --brick $(BENCH_BIN)/brick-dashboard"; \
 	else echo "Could not build bench/brick, leaving Brick out."; fi; \
-	if (cd bench/ratatui && $(CARGO) build -q --release && cp target/release/ratatui-dashboard $(BENCH_BIN)/ratatui-dashboard); then \
+	if (cd layoutz-hs/bench/ratatui && $(CARGO) build -q --release && cp target/release/ratatui-dashboard $(BENCH_BIN)/ratatui-dashboard); then \
 		others="$$others --ratatui $(BENCH_BIN)/ratatui-dashboard"; \
 	else echo "Could not build bench/ratatui, leaving ratatui out."; fi; \
-	cabal bench layoutz-bench --benchmark-options="$$others --out $(CURDIR)/bench"
+	cabal bench layoutz-bench --benchmark-options="$$others --out $(CURDIR)/layoutz-hs/bench"
 
 repl:
-	cabal repl
+	cabal repl layoutz
 
 raymarcher:
 	cabal run raymarcher
@@ -41,7 +41,7 @@ clean:
 
 bundle: build
 	@rm -rf $(BUNDLE_DIR) && mkdir -p $(BUNDLE_DIR)
-	cabal sdist -o $(BUNDLE_DIR)
+	cabal sdist layoutz -o $(BUNDLE_DIR)
 	@echo "\nBundle ready: $(BUNDLE_DIR)/"
 
 publish-site:
