@@ -507,15 +507,9 @@ square size
 -- Use it like any other element
 putStrLn $ render $ row [square 3, square 5, square 7]
 ```
-```
-┌────┐ ┌────────┐ ┌────────────┐
-│    │ │        │ │            │
-└────┘ │        │ │            │
-       │        │ │            │
-       └────────┘ │            │
-                  │            │
-                  └────────────┘
-```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-squares.png" width="600">
+</p>
 
 And you can style it like anything else: `square 4 & fg ColorCyan`.
 
