@@ -54,24 +54,6 @@ import Layoutz
      - The runtime has some little niceties built-in like common cmd's for IO, timers, and a key input handler.
 - But at the end of the day, you can use layoutz merely to structure Strings (without any of the TUI stuff).
 
-## Layoutz vs Brick
-[Brick](https://github.com/jtdaugherty/brick) is a mighty and tested library,
-where you will find more prior art. Layoutz aims to do some things differently:
-- One header file with no deps you can easily vendor for yourself
-- A simple, familiar Elm-style model (no vty to learn)
-     - `update` is a pure function returning `(model, Cmd msg)`, not `EventM` code
-- Styles go on your views and are compositional w/ no "attribute map"
-- Inline apps, one-shot prompts are built in
-
-## Performance
-The same dashboard drawn by layoutz, Bubble Tea, Brick and ratatui:
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/bench/results.svg" width="700">
-</p>
-
-How it's measured and the full table are in [bench/](bench/README.md).
-
 ## TUIs
 Just fill in a **LayoutzApp**, then call `runApp`:
 ```haskell
@@ -137,6 +119,24 @@ n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/loader.gif" width="600">
 </p>
 
+
+## Layoutz vs Brick
+[Brick](https://github.com/jtdaugherty/brick) is a mighty and tested library,
+where you will find more prior art. Layoutz aims to do some things differently:
+- One header file with no deps you can easily vendor for yourself
+- A simple, familiar Elm-style model (no vty to learn)
+     - `update` is a pure function returning `(model, Cmd msg)`, not `EventM` code
+- Styles go on your views and are compositional w/ no "attribute map"
+- Inline apps, one-shot prompts are built in
+
+## Performance
+The same dashboard drawn by layoutz, Bubble Tea, Brick and ratatui:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/bench/results.svg" width="700">
+</p>
+
+How it's measured and the full table are in [bench/](bench/README.md).
 
 ## Reference
 
