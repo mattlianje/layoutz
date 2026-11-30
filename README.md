@@ -166,23 +166,13 @@ How it's measured and the full table are in [bench/](bench/README.md).
 
 
 ## Core Concepts
-- Everything is a `View m`. `render` turns it into a `String`.
-- `vstack` stacks views top to bottom, `row` left to right.
-- Content goes in the constructor. Everything else is an attribute, added with `&`:
-```haskell
-box "Status" ["All systems go"] & border BorderRound & fg ColorGreen
-```
-- Your own elements are just functions that return a `View m`:
-```haskell
-statusLine :: String -> Bool -> View m
-statusLine name ok = row [text name, if ok then "up" else "down"]
-```
-
-The type parameter is the message a [clickable](#mouse) view sends. Views with no click handlers
-work with any message type.
+- Everything is a `View m`, and `render` turns it into a `String`
+- Your own elements are just functions that return a `View m`
+- `m` is what a view sends when it's [clicked](#mouse)... `button "+" Inc` is a `View Msg`.
+  Plain views like `text` and `box` leave `m` open, so they fit anywhere
 
 ### String literals
-With `OverloadedStrings`, a string literal is a view:
+With OverloadedStrings, a string literal is a view:
 ```haskell
 vstack ["Hello", "World"]  -- Instead of vstack [text "Hello", text "World"]
 underline "Title"
