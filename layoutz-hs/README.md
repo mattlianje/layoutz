@@ -6,8 +6,9 @@
 
 **Simple, beautiful CLI output**
 
-A lightweight lib (only GHC boot packages) to build compositional ANSI strings, terminal plots,
-and interactive Elm-style TUIs in pure Haskell.
+A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots, and inline or
+full-screen Elm-style TUIs in pure Haskell. Drop `Layoutz.hs` into your project and use it like a
+header file.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase.gif" width="600">
@@ -20,19 +21,17 @@ and interactive Elm-style TUIs in pure Haskell.
 </p>
 
 ## Features
-- Pure Haskell, GHC boot packages only: drop `Layoutz.hs` in like a header file
-- Elm-style TUIs with mouse, Tab focus and popups
-- Full-screen or inline apps; full-screen layouts fill the terminal and follow resizes
-- Boxes, tables, trees, lists and rules, CJK-aware
-- 16, 256 and 24-bit color, plus ANSI styles (bold, italic, ...)
-- Line, bar, stacked bar, pie, heatmap and sparkline plots
-- Widgets: select lists, scrollable viewports, buttons, spinners, progress bars
-- Inline images via the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/)
-- One-shot prompts (`ask*`): input, confirm, choose, filter, file picker, pager, spinner
-- Progress bars over any list of IO work (`loader`)
-- Custom elements are just functions returning a `View`
-- Clicks, keys and focus testable without a terminal
-- Portable to MicroHs
+- Zero-deps, 1 header file
+- Elm-style TUIs: mouse, focus, popups
+- Layout primitives: tables, trees, lists
+- CJK widths
+- Colors, ANSI styles
+- Terminal charts and plots
+- Widgets: select lists, viewports, buttons, spinners, progress bars
+- One-shot prompts (`ask*`) and progress `loader`s
+- Kitty graphics support
+- Custom elements are just functions
+- Easy porting to MicroHs
 
 ## Installation
 [![Hackage](https://img.shields.io/hackage/v/layoutz)](https://hackage.haskell.org/package/layoutz)
@@ -86,10 +85,11 @@ any element can be made [clickable](#mouse)...
   <sub><a href="examples/ShowcaseApp.hs">ShowcaseApp.hs</a></sub>
 </p>
 
-A tiling workspace with splits, zoom, focus and a fuzzy finder, in one file:
+It scales up to fancier things too, like a tiling workspace with splits, zoom, focus and a fuzzy
+finder in short file:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile.gif" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile-finder.gif" width="600">
   <br>
   <sub><a href="examples/TileDemo.hs">TileDemo.hs</a></sub>
 </p>
@@ -267,6 +267,11 @@ height view
 -- built from the room it gets, so it redraws as the terminal is resized
 sized (\w h -> plotLine (w - 8) (h - 2) series) & fill
 ```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-resize.gif" width="600">
+  <br>
+  <sub><a href="examples/FocusDemo.hs">FocusDemo.hs</a></sub>
+</p>
 
 #### Overlays
 `overlay base top` draws `top` centred over `base`, for popups and dialogs. Where it covers the
@@ -837,7 +842,7 @@ cmdAfterMs 500 msg                     -- Send a message after a delay (ms)
 cmd1 <> cmd2                           -- Combine (or mconcat [...]); every message is delivered
 ```
 
-`Cmd` and `Sub` are `Functor`s, so a child component's commands embed with `fmap ChildMsg`.
+`View`, `Cmd` and `Sub` are `Functor`s, so a child component embeds with `fmap ChildMsg`.
 
 **Example: Logger with file I/O**
 ```haskell
@@ -870,8 +875,6 @@ main = runApp loggerApp
 
 ### Mouse
 
-Any element can take clicks and wheel events:
-
 ```haskell
 {-# LANGUAGE OverloadedStrings #-}
 import Layoutz
@@ -891,60 +894,61 @@ main = runApp counter
 ```
 
 ```haskell
-onClick msg               -- left click anywhere on the view
-onScroll (\notches -> ..) -- wheel: +1 per notch down, -1 up
-button "label" msg        -- a clickable label in reverse video
+onClick msg                         -- left click
+onScroll (\notches -> ...)          -- wheel: +1 per notch down, -1 up
+button "label" msg                  -- clickable label
+clickAt (0, 1) (appView counter 0)  -- Just Dec, no terminal needed
 ```
 
-- Clicks go to the innermost element that handles them, then bubble outward.
-- Mouse reporting is only enabled while something on screen handles it, so text selection works
-  otherwise. Shift-drag selects in most terminals regardless.
-- Full-screen apps only; `runInline` doesn't know which screen row it starts on.
-- Components embed with `fmap`: `Workers <$> stepper "workers" (workers m)`. See [ClickDemo.hs](examples/ClickDemo.hs).
+- A click goes to the innermost handler, then bubbles out.
+- Mouse reporting is on only while something on screen handles it, so text selection still works.
+- Full-screen apps only.
 
-Test without a terminal: `clickAt` and `scrollAt` say what a click at `(row, col)` sends.
-
-```haskell
-clickAt (0, 1) (appView counter 0)  -- Just Dec
-```
+<sub>[ClickDemo.hs](examples/ClickDemo.hs)</sub>
 
 ### Focus
 
-Mark the views that can hold the keyboard with `focusable`. Tab and Shift-Tab move between them in
-screen order, a click focuses one, and the first starts out focused.
+`focusable` marks a view that can hold the keyboard. Tab, Shift-Tab and clicks move focus; the
+first one starts focused.
 
 ```haskell
 box "services" [list] & focusable "services" & focusStyle (fg ColorCyan . border BorderDouble)
 ```
 
-- `onKey (\key -> ...)` handlers inside the focused view get keys first, then handlers outside any
-  focusable, then `subKeyPress`. A key that gets handled stops there.
-- `focusStyle` applies only while the view has focus; your model doesn't track it.
-- `cmdFocus "logs"` moves focus from `appUpdate`; `subFocus Focused` tells you when it changes.
-- Esc still quits by default; change `optQuitKeys` if you need it.
+- Keys go to `onKey` handlers in the focused view, then outside any focusable, then `subKeyPress`.
+  The first that handles a key keeps it.
+- `focusStyle` applies only while focused; your model doesn't track focus.
+- `cmdFocus "logs"` moves focus, `subFocus Focused` reports it.
+- `pressKey (Just "logs") KeyDown view` and `focusOrder view` test it without a terminal.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus.gif" width="600">
+  <br>
+  <sub><a href="examples/FocusDemo.hs">FocusDemo.hs</a></sub>
+</p>
 
 ### Widgets
 
-Widget state lives in your model, and each message carries the widget's next state, so
-`appUpdate` just stores it. Give them a height with `fill` or `fixedHeight`.
+Widget state lives in your model. Each message carries the widget's next state, so `appUpdate`
+just stores it. Size them with `fill` or `fixedHeight`.
 
 ```haskell
 data Msg = Moved (SelectList String) | Picked String | Scrolled Viewport
 
--- selectList onMove onPick renderItem state
-selectList Moved Picked text (services m) & fill           -- arrows, wheel, click; Enter picks
--- viewport onScroll state lines
-viewport Scrolled (logView m) (map text (logs m)) & fill   -- wheel, arrows, PgUp/PgDn, scrollbar
+-- selectList onMove onPick render state, viewport onScroll state lines
+selectList Moved Picked text (services m) & fill          -- arrows, wheel, click; Enter picks
+viewport Scrolled (logView m) (map text (logs m)) & fill  -- wheel, arrows, PgUp/PgDn
 
-selectListOf ["api", "worker"] :: SelectList String        -- start a list
-selectedItem (services m)      :: Maybe String
-viewportTop, viewportBottom    :: Viewport                 -- at the bottom, it follows new lines
+selectListOf ["api", "worker"]  -- a new list
+selectedItem (services m)       -- Maybe String
+viewportBottom                  -- follows new lines; viewportTop starts at the top
 ```
 
-<sub>[FocusDemo.hs](examples/FocusDemo.hs) puts both together: a list of fighters and their fight logs, with Tab between them, under a chart that uses `sized` to fit the terminal.</sub>
-
-Test without a terminal: `pressKey (Just "logs") KeyDown view` says what a key sends, and
-`focusOrder view` lists the Tab order.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/widgets.gif" width="600">
+  <br>
+  <sub><a href="examples/NapkinDemo.hs">NapkinDemo.hs</a></sub>
+</p>
 
 ## Ask
 
