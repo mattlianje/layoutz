@@ -111,7 +111,7 @@ quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
 </p>
 
 ## Show progress bars
-Wrap any list with `loader` for a live bar, or use `loaderStream` for a spinner. Works in any script that writes to stdout.
+Wrap any list with `loader` for a live bar, or use `loaderStream` for a spinner.
 ```haskell
 import Layoutz
 import Control.Concurrent (threadDelay)
