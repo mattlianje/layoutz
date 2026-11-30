@@ -88,7 +88,9 @@ let sinePoints = [(x, sin x * 5) | x <- [0, 0.15 .. 7.5]]
 plotLine 50 12 [Series sinePoints "sin(x)" ColorBrightCyan]
 ```
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts.png" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-plot.png" width="500">
+  <br>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/PlotDemo.hs">PlotDemo.hs</a></sub>
 </p>
 
 ## Prompt the user
@@ -103,9 +105,9 @@ riddle <- askWrite "Pose a riddle"
 quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
 ```
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-mini.gif" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-ask-mini.gif" width="600">
   <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/AskDemo.hs">AskDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/AskMini.hs">AskMini.hs</a></sub>
 </p>
 
 ## Show progress bars
@@ -116,7 +118,9 @@ _ <- loaderStream "Tailing" logLines indexLine
 n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
 ```
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/loader.gif" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-loader.gif" width="600">
+  <br>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/LoaderDemo.hs">LoaderDemo.hs</a></sub>
 </p>
 
 
