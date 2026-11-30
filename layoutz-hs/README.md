@@ -1167,4 +1167,4 @@ make bench     # layoutz vs Bubble Tea, Brick and ratatui
 Fork, make your change, `make test`, open a PR. Keep it to GHC's boot packages.
 
 ## Inspiration
-- Original Scala [layoutz](https://github.com/mattlianje/layoutz)
+- Original Scala [layoutz](https://github.com/mattlianje/layoutz/tree/master/layoutz)
