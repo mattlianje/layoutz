@@ -110,7 +110,8 @@ down into Elm-territory to make them. This is why layoutz has the `ask*` helpers
 name   <- askInput "Name › " "anonymous" ""
 realm  <- askChoose "Choose a realm" ["The Shire", "Rivendell", "Mirkwood"] id
 member <- askFilter "Search a companion › " ["Bilbo", "Gandalf", "Thorin"] 8 id
-riddle <- askWrite "Pose a riddle" "This thing all things devours…" "" "Ctrl-D to save"
+riddle <- askWrite "Pose a riddle"
+            "This thing all things devours…" "" "Ctrl-D to save"
 quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
 ```
 <p align="center">
@@ -250,7 +251,9 @@ width of a `row`, the leftover height of a `vstack`, or the whole terminal at an
 Boxes and rules stretch to it.
 ```haskell
 renderIn 40 6 $
-  row [box "nav" ["home", "logs"] & fixedWidth 12, box "main" ["hello"] & fill] & fill
+  row [ box "nav" ["home", "logs"] & fixedWidth 12
+      , box "main" ["hello"] & fill
+      ] & fill
 -- ┌───nav────┐ ┌──────────main───────────┐
 -- │ home     │ │ hello                   │
 -- │ logs     │ │                         │
@@ -277,15 +280,16 @@ sized (\w h -> plotLine (w - 8) (h - 2) series) & fill
 `overlay base top` draws `top` centred over `base`, for popups and dialogs. Where it covers the
 base, it takes the clicks.
 ```haskell
-overlay (screen m & styleDim) (box "Quit?" [row [button "yes" Quit, button "no" Stay]])
+overlay (screen m & styleDim)
+        (box "Quit?" [row [button "yes" Quit, button "no" Stay]])
 ```
 
 #### Text transforms
 ```haskell
-center "Auto-centered"                       -- centred against the widest sibling
-centerIn 20 "TITLE"                          -- │       TITLE        │
-alignLeft 20 "Left"                          -- │Left                │
-alignRight 20 "Right"                        -- │               Right│
+center "Auto-centered"       -- centred against the widest sibling
+centerIn 20 "TITLE"          -- │       TITLE        │
+alignLeft 20 "Left"          -- │Left                │
+alignRight 20 "Right"        -- │               Right│
 
 justify 30 "Spread this out"
 -- │Spread         this        out│
@@ -294,10 +298,11 @@ wrap 20 "Long text here that should wrap"
 -- Long text here that
 -- should wrap
 
-clip 15 "Very long text that will be cut off"               -- Very long te...
-clip 20 "Custom ellipsis example text here" & ellipsis "…"  -- Custom ellipsis exa…
+clip 15 "Very long text that will be cut off"  -- Very long te...
+clip 20 "Custom ellipsis example text here" & ellipsis "…"
+-- Custom ellipsis exa…
 
-pad 2 "content"                              -- 2 cells of padding all around
+pad 2 "content"              -- 2 cells of padding all around
 
 underline "Title"                            -- Title
                                              -- ─────
@@ -446,7 +451,8 @@ img <- kittyImageFile "pix/sakuraba.png" 35 14   -- PNG sized to 35×14 cells
 
 putStrLn $ render $ row
   [ box "the gracie hunter" [img] & border BorderRound
-  , box "stats" [kv [("flying", "yes"), ("opponent", "grounded"), ("rules", "PRIDE")]]
+  , box "stats"
+      [kv [("flying", "yes"), ("opponent", "grounded"), ("rules", "PRIDE")]]
   ]
 ```
 <p align="center">
@@ -632,7 +638,8 @@ Chain them; they merge into a single escape code:
 
 ```haskell
 vstack
-  [ "The quick brown fox..." & styleBold & styleItalic & styleUnderline   -- ESC[1;3;4m
+  [ "The quick brown fox..." & styleBold & styleItalic & styleUnderline
+    -- one escape code: ESC[1;3;4m
   , "The quick brown fox..." & styleBold & styleReverse
   ]
 ```
@@ -653,7 +660,7 @@ plotLine       w h [Series points label color]
 plotPie        w h [Slice value label color]
 plotBar        w h [BarItem value label color]
 plotStackedBar w h [StackedBarGroup [BarItem] label]
-plotHeatmap    (HeatmapData rows rowLabels colLabels)  -- plotHeatmap' cellWidth for narrower cells
+plotHeatmap    (HeatmapData rows rowLabels colLabels)  -- or plotHeatmap' cellW
 chart          [(label, value)]
 plotSparkline  [Double]
 ```
@@ -683,15 +690,17 @@ charts = vstack
   , row
       [ panel "plotBar"
           [ plotBar 42 9
-              [ BarItem 100 "Mon" ColorBrightBlue, BarItem 120 "Tue" ColorBrightMagenta
-              , BarItem 110 "Wed" ColorBrightCyan, BarItem 85 "Thu" ColorBrightYellow
+              [ BarItem 100 "Mon" ColorBrightBlue
+              , BarItem 120 "Tue" ColorBrightMagenta
+              , BarItem 110 "Wed" ColorBrightCyan
+              , BarItem 85  "Thu" ColorBrightYellow
               ]
           ]
       , panel "plotStackedBar"
           [ plotStackedBar 42 7
-              [ StackedBarGroup [BarItem 30 "Q1" ColorDefault, BarItem 20 "Q2" ColorDefault, BarItem 25 "Q3" ColorDefault] "2023"
-              , StackedBarGroup [BarItem 35 "Q1" ColorDefault, BarItem 25 "Q2" ColorDefault, BarItem 30 "Q3" ColorDefault] "2024"
-              , StackedBarGroup [BarItem 40 "Q1" ColorDefault, BarItem 30 "Q2" ColorDefault, BarItem 35 "Q3" ColorDefault] "2025"
+              [ StackedBarGroup (quarters 30 20 25) "2023"
+              , StackedBarGroup (quarters 35 25 30) "2024"
+              , StackedBarGroup (quarters 40 30 35) "2025"
               ]
           ]
       ]
@@ -709,12 +718,17 @@ charts = vstack
       , vstack
           [ panel "chart" [chart [("Web", 10), ("Mobile", 20), ("API", 15)]]
           , panel "plotSparkline"
-              [fg ColorBrightGreen $ plotSparkline [1, 4, 2, 8, 5, 7, 3, 6, 9, 4, 6, 8, 5, 9]]
+              [ plotSparkline [1, 4, 2, 8, 5, 7, 3, 6, 9, 4, 6, 8, 5, 9]
+                  & fg ColorBrightGreen
+              ]
           ]
       ]
   ]
 
 panel title body = box title body & border BorderRound
+
+quarters q1 q2 q3 =
+  [ BarItem v q ColorDefault | (v, q) <- zip [q1, q2, q3] ["Q1", "Q2", "Q3"] ]
 
 putStrLn $ render charts
 ```
@@ -737,17 +751,20 @@ inspiration here.
 
 ```haskell
 data LayoutzApp model msg = LayoutzApp
-  { appInit          :: (model, Cmd msg)                 -- Initial model + startup command
-  , appUpdate        :: msg -> model -> (model, Cmd msg) -- Pure state transitions
-  , appSubscriptions :: model -> Sub msg                 -- Event sources
-  , appView          :: model -> View msg                -- Render to UI
+  { appInit          :: (model, Cmd msg)                  -- start
+  , appUpdate        :: msg -> model -> (model, Cmd msg)  -- pure
+  , appSubscriptions :: model -> Sub msg                  -- keys, timers
+  , appView          :: model -> View msg                 -- draw
   }
 ```
 
 No `Cmd`s or `Sub`s? Use `sandbox`:
 
 ```haskell
-sandbox :: model -> (msg -> model -> model) -> (model -> View msg) -> LayoutzApp model msg
+sandbox :: model
+        -> (msg -> model -> model)
+        -> (model -> View msg)
+        -> LayoutzApp model msg
 ```
 
 Background threads handle rendering (capped at `optMaxFps`, 60 by default), timers, input and
@@ -758,17 +775,19 @@ Press **ESC** to exit (see `optQuitKeys` below). Ctrl-C always quits.
 ### Options
 
 ```haskell
-runApp app                                                -- Full screen, default options
-run defaultOptions { optAlignment = AppAlignCenter } app  -- Centered; returns the final model
-runInline app                                             -- Animate in-place, no alt screen
+runApp app     -- full screen, default options
+runInline app  -- animate in place, no alt screen
+
+-- centred, and returns the final model
+run defaultOptions { optAlignment = AppAlignCenter } app
 ```
 
 ```haskell
 data Options = Options
-  { optAlignment :: AppAlignment  -- AppAlignLeft (default), AppAlignCenter, AppAlignRight
-  , optInline    :: Bool          -- draw under the current output instead of full screen
+  { optAlignment :: AppAlignment  -- AppAlignLeft (default), Center, Right
+  , optInline    :: Bool          -- draw under the current output
   , optQuitKeys  :: [Key]         -- default [KeyEscape, KeyCtrl 'D']
-  , optMaxFps    :: Int           -- frame cap, default 60; changes in between share a frame
+  , optMaxFps    :: Int           -- frame cap, default 60
   }
 ```
 
@@ -814,8 +833,10 @@ KeySpecial String   -- Everything else: F-keys, Ctrl-arrows, Alt-keys...
 The decoder behind these is pure, if you want to test against raw bytes or read input yourself:
 
 ```haskell
-parseInput :: String -> Maybe (Input, String)  -- first input + leftover, Nothing if incomplete
-parseInput "\ESC[Ax"  -- Just (InputKey KeyUp, "x")
+-- first input + leftover, Nothing if incomplete
+parseInput :: String -> Maybe (Input, String)
+
+parseInput "\ESC[Ax"        -- Just (InputKey KeyUp, "x")
 parseInput "\ESC[<0;10;5M"  -- Just (InputMouse (MouseEvent 0 (4, 9) True), "")
 ```
 
@@ -826,20 +847,20 @@ A lone `"\ESC"` is `Nothing` too: it only counts as Esc once nothing follows wit
 ```haskell
 subKeyPress (\key -> ...)    -- Keyboard input
 subEveryMs 100 msg           -- Periodic ticks (interval in ms)
-subAnimationFrame Frame      -- Every frame, with the time in seconds; unsubscribe once nothing moves
+subAnimationFrame Frame      -- Every frame, with the time in seconds
 subNone                      -- Nothing
-sub1 <> sub2                 -- Combine (or mconcat [...]); every key handler sees every key
+sub1 <> sub2                 -- Combine (or mconcat); all handlers see all keys
 ```
 
 ### Commands
 
 ```haskell
 cmdNone                                -- No effect
-cmdQuit                                -- Quit, after the other effects in the same command ran
+cmdQuit                                -- Quit, once the other effects ran
 cmdFire (writeFile "log.txt" "entry")  -- Fire and forget IO
-cmdTask (readFile "data.txt")          -- IO whose result comes back as a message
-cmdAfterMs 500 msg                     -- Send a message after a delay (ms)
-cmd1 <> cmd2                           -- Combine (or mconcat [...]); every message is delivered
+cmdTask (readFile "data.txt")          -- IO whose result comes back
+cmdAfterMs 500 msg                     -- Send a message after 500 ms
+cmd1 <> cmd2                           -- Combine (or mconcat)
 ```
 
 `View`, `Cmd` and `Sub` are `Functor`s, so a child component embeds with `fmap ChildMsg`.
@@ -857,7 +878,7 @@ loggerApp = LayoutzApp
   { appInit = (State 0 "Ready", cmdNone)
   , appUpdate = \msg s -> case msg of
       Log   -> ( s { count = count s + 1 }
-               , cmdTask $ Saved <$ appendFile "log.txt" ("Entry " <> show (count s) <> "\n") )
+               , cmdTask $ Saved <$ appendFile "log.txt" (entry (count s)) )
       Saved -> (s { status = "Saved!" }, cmdNone)
   , appSubscriptions = \_ -> subKeyPress $ \key -> case key of
       KeyChar 'l' -> Just Log
@@ -868,6 +889,8 @@ loggerApp = LayoutzApp
       , ul ["'l' to log", "ESC to quit"]
       ]
   }
+  where
+    entry n = "Entry " <> show n <> "\n"
 
 main :: IO ()
 main = runApp loggerApp
@@ -911,7 +934,9 @@ Tab and Shift-Tab cycle through the `focusable` views, and clicking one focuses 
 starts out focused.
 
 ```haskell
-box "services" [list] & focusable "services" & focusStyle (fg ColorCyan . border BorderDouble)
+box "services" [list]
+  & focusable "services"
+  & focusStyle (fg ColorCyan . border BorderDouble)
 ```
 
 `focusStyle` is only drawn while the view has focus, so there's no focus state to keep in your model.
@@ -922,7 +947,7 @@ and stop at the first one that wants them.
 ```haskell
 cmdFocus "logs"                      -- move focus from appUpdate
 subFocus Focused                     -- hear about it when focus moves
-pressKey (Just "logs") KeyDown view  -- what a key would send, no terminal needed
+pressKey (Just "logs") KeyDown view  -- what a key would send, no tty
 focusOrder view                      -- the Tab order
 ```
 
@@ -941,12 +966,15 @@ it. Give widgets a height with `fill` or `fixedHeight`.
 data Msg = Moved (SelectList String) | Picked String | Scrolled Viewport
 
 -- selectList onMove onPick render state, viewport onScroll state lines
-selectList Moved Picked text (services m) & fill          -- arrows, wheel, click; Enter picks
-viewport Scrolled (logView m) (map text (logs m)) & fill  -- wheel, arrows, PgUp/PgDn
+-- arrows, wheel, click; Enter picks
+selectList Moved Picked text (services m) & fill
+
+-- wheel, arrows, PgUp/PgDn
+viewport Scrolled (logView m) (map text (logs m)) & fill
 
 selectListOf ["api", "worker"]  -- a new list
 selectedItem (services m)       -- Maybe String
-viewportBottom                  -- sticks to the bottom as lines come in (or viewportTop)
+viewportBottom                  -- sticks to the bottom (or viewportTop)
 ```
 
 <p align="center">
@@ -968,13 +996,18 @@ main :: IO ()
 main = do
   name     <- askInput "Name › " "anonymous" ""
   ok       <- askConfirm "Venture on the quest?" True "Yes" "No"
-  realm    <- askChoose "Choose a realm" ["The Shire", "Rivendell", "Mirkwood", "Lake-town", "Erebor"] id
-  packs    <- askChooseMany "Pack provisions" ["lembas", "pipe-weed", "waybread", "miruvor", "rope"] 3 id
-  riddle   <- askWrite "Pose a multi-line riddle" "This thing all things devours…" "" "Ctrl-D to save"
-  member   <- askFilter "Search > " ["Bilbo", "Balin", "Dwalin", "Thorin", "Gandalf"] 8 id
+  realm    <- askChoose "Choose a realm"
+                ["The Shire", "Rivendell", "Mirkwood", "Lake-town", "Erebor"] id
+  packs    <- askChooseMany "Pack provisions"
+                ["lembas", "pipe-weed", "waybread", "miruvor", "rope"] 3 id
+  riddle   <- askWrite "Pose a multi-line riddle"
+                "This thing all things devours…" "" "Ctrl-D to save"
+  member   <- askFilter "Search > "
+                ["Bilbo", "Balin", "Dwalin", "Thorin", "Gandalf"] 8 id
   path     <- askFile "." 12
   askPager longString 0 True   -- height 0 fills the terminal
-  answer   <- askSpin "Awaking Smaug…" SpinnerDots (do threadDelay 1500000; pure (42 :: Int))
+  answer   <- askSpin "Awaking Smaug…" SpinnerDots
+                (threadDelay 1500000 >> pure (42 :: Int))
   pure ()
 ```
 
