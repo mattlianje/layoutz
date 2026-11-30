@@ -63,6 +63,14 @@ where you will find more prior art. Layoutz aims to do some things differently:
 - Styles go on your views and are compositional w/ no "attribute map"
 - Inline apps, one-shot prompts are built in
 
+## Performance
+The same dashboard drawn by layoutz, Bubble Tea, Brick and ratatui:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/bench/results.svg" width="700">
+</p>
+
+How it's measured and the full table are in [bench/](bench/README.md).
 
 ## TUIs
 Just fill in a **LayoutzApp**, then call `runApp`:
