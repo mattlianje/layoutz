@@ -866,37 +866,6 @@ cmd1 <> cmd2                           -- Combine (or mconcat)
 
 View, Cmd and Sub are all Functors, so you can embed a child component with `fmap ChildMsg`.
 
-**Example: Logger with file I/O**
-```haskell
-{-# LANGUAGE OverloadedStrings #-}
-import Layoutz
-
-data Msg = Log | Saved
-data State = State { count :: Int, status :: String }
-
-loggerApp :: LayoutzApp State Msg
-loggerApp = LayoutzApp
-  { appInit = (State 0 "Ready", cmdNone)
-  , appUpdate = \msg s -> case msg of
-      Log   -> ( s { count = count s + 1 }
-               , cmdTask $ Saved <$ appendFile "log.txt" (entry (count s)) )
-      Saved -> (s { status = "Saved!" }, cmdNone)
-  , appSubscriptions = \_ -> subKeyPress $ \key -> case key of
-      KeyChar 'l' -> Just Log
-      _           -> Nothing
-  , appView = \s -> vstack
-      [ section "Logger" [text $ "Entries: " <> show (count s)]
-      , text (status s)
-      , ul ["'l' to log", "ESC to quit"]
-      ]
-  }
-  where
-    entry n = "Entry " <> show n <> "\n"
-
-main :: IO ()
-main = runApp loggerApp
-```
-
 ### Mouse
 
 ```haskell
