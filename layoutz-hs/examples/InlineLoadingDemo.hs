@@ -1,8 +1,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Inline loading demo - progress bars that render in-place without
-clearing the screen. The user prompt and prior output stay visible.
+Inline loading demo: progress bars drawn in place, under whatever was
+already on screen.
 
 Run with: cabal run inline-loading-demo
 -}

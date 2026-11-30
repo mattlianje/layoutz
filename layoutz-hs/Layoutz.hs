@@ -1532,7 +1532,7 @@ instance Functor View where
   fmap g = descend g (fmap g)
 
 attach :: Handlers m -> View m -> View m
-attach h (AutoCenter v) = AutoCenter (attach h v)  -- keep centring visible to 'layout'
+attach h (AutoCenter v) = AutoCenter (attach h v)  -- so the enclosing stack still sees it and centres it
 attach h v              = OnEvent h v
 
 -- | Send @msg@ when the element is left-clicked. Clicks go to the innermost
@@ -1718,7 +1718,7 @@ instance Element Spinner where
 -- | One frame of a spinner; bump the frame each tick to animate.
 --
 -- @
--- 'layout' ['spinner' \"Working\" tick 'SpinnerDots']
+-- 'vstack' ['spinner' \"Working\" tick 'SpinnerDots']
 -- @
 spinner :: String -> Int -> SpinnerStyle -> View m
 spinner label frame style = Leaf (Spinner (T.pack label) frame style)

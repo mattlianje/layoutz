@@ -18,6 +18,7 @@ module Main (main) where
 
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, replicateM)
+import Data.Bifunctor (first, second)
 import qualified Data.ByteString.Char8 as BC
 import Data.List (sort)
 import Data.Maybe (catMaybes)
@@ -41,11 +42,10 @@ main = getArgs >>= \case
   where
     parseArgs = \case
       [] -> Just ([], "bench")
-      "--out" : dir : rest -> (\(os, _) -> (os, dir)) <$> parseArgs rest
+      "--out" : dir : rest -> second (const dir) <$> parseArgs rest
       ('-' : '-' : name) : path : rest
         | name `elem` otherNames -> first (Other name path :) <$> parseArgs rest
       _ -> Nothing
-    first f (a, b) = (f a, b)
     usage = do
       hPutStrLn stderr "usage: layoutz-bench [--bubbletea PATH] [--brick PATH] [--ratatui PATH] [--out DIR]"
       exitFailure
@@ -177,6 +177,7 @@ benchmark others out = do
     , runCharts  = charts results
     , runHeaders = headers
     , runRows    = tableRows results
+    , runNotes   = notes
     }
   forM_ (filter (`notElem` measured) otherNames) $ \name ->
     putStrLn ("\n" <> name <> " was not measured, `make bench` builds it: " <> needs name)
@@ -242,6 +243,7 @@ notes =
   , "idle CPU: nothing changing"
   , "key -> screen: keypress to first byte of the next frame"
   , "busy: model changes every 10ms, output is bytes the terminal has to parse"
+  , "busy: layoutz and Bubble Tea draw at most 60 fps, Brick and ratatui draw every change (~100 fps)"
   , "mem: RSS incl. runtime and binary, peak is the high-water mark while busy"
   , "CPU is % of one core, multi-threaded programs (Go, -threaded GHC) can go over 100%"
   ]

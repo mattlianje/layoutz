@@ -1,4 +1,5 @@
 {-# LANGUAGE CPP #-}
+{-# LANGUAGE LambdaCase #-}
 
 -- | Brick version of ../Dashboard.hs, driven by ../Main.hs.
 --
@@ -98,7 +99,7 @@ renderTime = do
     spanLength _                  = 1 :: Int
 
 main :: IO ()
-main = getArgs >>= \args -> case args of
+main = getArgs >>= \case
   ["render"]  -> renderTime >>= printf "%.4f\n"
   ["version"] -> putStrLn VERSION_brick
   ["idle"]    -> runDashboard False

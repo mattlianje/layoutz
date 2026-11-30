@@ -1,10 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Simple counter demo app using Layoutz TUI runtime.
-
-Press '+' to increment, '-' to decrement.
-Press ESC, Ctrl+C, or Ctrl+D to quit.
+Counter demo: '+' and '-' to count, Esc to quit.
 -}
 
 module Main where

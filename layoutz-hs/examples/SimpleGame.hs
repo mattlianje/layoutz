@@ -1,12 +1,11 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Simple game demo - Collect gems, avoid devils!
+Simple game: collect gems, avoid devils.
 
-Controls:
-- WASD or Arrow Keys to move
-- R to restart
-- ESC to quit
+- WASD or arrows   move
+- R                restart
+- Esc              quit
 -}
 
 module Main where

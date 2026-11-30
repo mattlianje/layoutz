@@ -2,7 +2,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
 {-|
-Tile Demo - a tiling workspace of agent sessions
+Tile demo: a tiling workspace of agent sessions.
 
 Every tile is a chat with an agent. The replies are canned, but the shell
 commands the agent runs are real.

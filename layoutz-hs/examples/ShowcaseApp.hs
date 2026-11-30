@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Showcase demo – tours every layoutz element and visualization.
+Showcase demo: a tour of every layoutz element and chart.
 
 Controls:
 - ←/→   switch scenes (1–8)

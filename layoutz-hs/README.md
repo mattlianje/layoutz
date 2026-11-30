@@ -7,7 +7,7 @@
 **Simple, beautiful CLI output**
 
 A lightweight lib (only GHC boot packages) to build compositional ANSI strings, terminal plots,
-and interactive Elm-style TUI's in pure Haskell.
+and interactive Elm-style TUIs in pure Haskell.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase.gif" width="600">
@@ -20,17 +20,19 @@ and interactive Elm-style TUI's in pure Haskell.
 </p>
 
 ## Features
-- Pure Haskell, no dependencies beyond GHC's boot packages (use `Layoutz.hs` like a header file)
-- Elm-style TUIs, with clickable and scrollable elements
-- Layout primitives, tables, trees, lists, CJK-aware
-- Colors, ANSI styles, rich formatting
-- Terminal charts and plots
-- Widgets: text input, spinners, progress bars
-- Inline raster images via the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/)
-- One-shot interactive prompts (`askInput`, `askChoose`, `askFilter`, …)
-- Drop-in progress `loader`s for build scripts and batch jobs
+- Pure Haskell, GHC boot packages only: drop `Layoutz.hs` in like a header file
+- Elm-style TUIs with mouse, Tab focus and popups
+- Full-screen or inline apps; full-screen layouts fill the terminal and follow resizes
+- Boxes, tables, trees, lists and rules, CJK-aware
+- 16, 256 and 24-bit color, plus ANSI styles (bold, italic, ...)
+- Line, bar, stacked bar, pie, heatmap and sparkline plots
+- Widgets: select lists, scrollable viewports, buttons, spinners, progress bars
+- Inline images via the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/)
+- One-shot prompts (`ask*`): input, confirm, choose, filter, file picker, pager, spinner
+- Progress bars over any list of IO work (`loader`)
 - Custom elements are just functions returning a `View`
-- Easy porting to MicroHs
+- Clicks, keys and focus testable without a terminal
+- Portable to MicroHs
 
 ## Installation
 [![Hackage](https://img.shields.io/hackage/v/layoutz)](https://hackage.haskell.org/package/layoutz)
@@ -55,6 +57,16 @@ import Layoutz
      - The runtime has some little niceties built-in like common cmd's for IO, timers, and a key input handler.
 - But at the end of the day, you can use layoutz merely to structure Strings (without any of the TUI stuff).
 
+## vs Brick
+[Brick](https://github.com/jtdaugherty/brick) is a mighty and tested library,
+where you will find more prior art. Layoutz aims to do some things differently:
+- One header file with no deps you can easily vendor for yourself
+- A simple, familiar Elm-style model (no vty to learn)
+     - `update` is a pure function returning `(model, Cmd msg)`, not `EventM` code
+- Styles go on your views and are compositional w/ no "attribute map"
+- Inline apps, one-shot prompts are built in
+
+
 ## TUIs
 Just fill in a [`LayoutzApp`](#interactive-apps), then call `runApp`:
 ```haskell
@@ -72,6 +84,14 @@ any element can be made [clickable](#mouse)...
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
   <br>
   <sub><a href="examples/ShowcaseApp.hs">ShowcaseApp.hs</a></sub>
+</p>
+
+A tiling workspace with splits, zoom, focus and a fuzzy finder, in one file:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile.gif" width="600">
+  <br>
+  <sub><a href="examples/TileDemo.hs">TileDemo.hs</a></sub>
 </p>
 
 ## Plots
@@ -114,7 +134,7 @@ n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
 ## Reference
 
 - [Core Concepts](#core-concepts)
-- [Border Styles](#border-styles)
+- [Borders](#borders)
 - [Elements](#elements)
   - [Layout](#layout)
   - [Content](#content)
@@ -124,44 +144,41 @@ n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
 - [Styles](#styles)
 - [Charts & Plots](#charts--plots)
 - [Interactive Apps](#interactive-apps)
-  - [Keys](#key-types)
+  - [Options](#options)
+  - [Keys](#keys)
   - [Subscriptions](#subscriptions)
   - [Commands](#commands)
   - [Mouse](#mouse)
   - [Focus](#focus)
   - [Widgets](#widgets)
-- [Prompts (Ask)](#prompts-ask)
-- [Progress (loader)](#progress-loader)
+- [Ask](#ask)
+- [Loader](#loader)
 - [Examples](#examples)
 - [Upgrading from 0.x](#upgrading-from-0x)
 
 
 
 ## Core Concepts
-- Every piece of content is a `View m`
-- Views are **immutable** and **composable** - build complex layouts by combining simple ones
-- Constructors take **content**; everything else is an **attribute** you apply with `&`:
+- Everything is a `View m`. `render` turns one into a `String`.
+- Views are plain values: build big ones by combining small ones.
+- `vstack` stacks views top to bottom, `row` left to right.
+- Constructors take **content**; everything else is an **attribute** applied with `&`:
 ```haskell
 box "Status" ["All systems go"] & border BorderRound & fg ColorGreen
 ```
-- Attributes are plain `View m -> View m` functions, so prefix style works too: `fg ColorGreen $ box ...`
-- A `vstack` arranges views **vertically**, a `row` **horizontally**:
-```haskell
-vstack [elem1, elem2, elem3]  -- Joins with "\n"
-```
-Call `render` on any view to get a string.
+- Attributes are just `View m -> View m` functions, so `fg ColorGreen $ box ...` works too.
 
 The `m` is the message type sent by [clickable](#mouse) parts. A view without handlers fits any `m`,
 so write helpers as `Model -> View m` and they drop into any app.
 
-### String Literals
-With `OverloadedStrings` enabled, you can use string literals anywhere a view is expected:
+### String literals
+With `OverloadedStrings`, a string literal is a view:
 ```haskell
 vstack ["Hello", "World"]  -- Instead of vstack [text "Hello", text "World"]
 underline "Title"
 ```
 
-## Border Styles
+## Borders
 
 Applied with `border` to `box`, `banner`, `statusCard` and `table` (anything else is left alone):
 ```haskell
@@ -228,9 +245,7 @@ vr & glyph "|" & size 5     -- custom char + height
 ```
 
 #### Sizing
-Views draw at their natural size. 
-
-`fill` makes one take the room its parent offers: the leftover
+Views draw at their natural size. `fill` makes one take the room its parent offers: the leftover
 width of a `row`, the leftover height of a `vstack`, or the whole terminal at an app's root.
 Boxes and rules stretch to it.
 ```haskell
@@ -246,14 +261,23 @@ renderIn 40 6 $
 fixedWidth 20 view     -- exactly 20 wide: padded or cut
 fixedHeight 5 view
 renderIn 80 24 view    -- render with 80x24 of room, like an app's root
+width view             -- natural size in cells
+height view
 
 -- built from the room it gets, so it redraws as the terminal is resized
 sized (\w h -> plotLine (w - 8) (h - 2) series) & fill
 ```
 
+#### Overlays
+`overlay base top` draws `top` centred over `base`, for popups and dialogs. Where it covers the
+base, it takes the clicks.
+```haskell
+overlay (screen m & styleDim) (box "Quit?" [row [button "yes" Quit, button "no" Stay]])
+```
+
 #### Text transforms
 ```haskell
-center "Auto-centered"                       -- width taken from siblings
+center "Auto-centered"                       -- centred against the widest sibling
 centerIn 20 "TITLE"                          -- │       TITLE        │
 alignLeft 20 "Left"                          -- │Left                │
 alignRight 20 "Right"                        -- │               Right│
@@ -292,13 +316,13 @@ vstack
 #### Basics
 ```haskell
 text "hello"
-"hello"   - with OverloadedStrings
+"hello"                                        -- same, with OverloadedStrings
 
 section "Status" ["All systems operational"]
 -- === Status ===
 -- All systems operational
-section "Status" ["ok"] & glyph "-"            -- custom glyph
-section "Report" ["42"] & glyph "#" & size 5   -- custom glyph + width
+section "Status" ["ok"] & glyph "-"            -- --- Status ---
+section "Report" ["42"] & glyph "#" & size 5   -- ##### Report #####
 
 kv [("Name", "Alice"), ("Age", "30"), ("City", "NYC")]
 -- Name: Alice
@@ -395,6 +419,7 @@ chart [("Web", 10), ("Mobile", 20), ("API", 15)]
 -- Mobile │████████████████████████████████████████│ 20
 -- API    │██████████████████████████████──────────│ 15
 
+-- frame is an Int you bump on each tick
 spinner "Loading" frame SpinnerDots     -- ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏
 spinner "Loading" frame SpinnerLine     -- | / - \
 spinner "Loading" frame SpinnerClock    -- 🕐 🕑 🕒 🕓 🕔 🕕 🕖 🕗 🕘 🕙 🕚 🕛
@@ -448,7 +473,7 @@ putStrLn $ render $ box "gradient" [kittyRGBA pixels w h 18 9]
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/pix/haskell-kitty-2.png" width="600">
 </p>
 
-Needs a kitty-graphics-capable terminal (kitty, WezTerm, Ghostty). Inside an
+Needs a kitty-graphics-capable terminal (kitty, WezTerm, Ghostty). Inside a
 `LayoutzApp`, each distinct image is transmitted once and re-placed cheaply on
 every frame.
 
@@ -484,6 +509,7 @@ putStrLn $ render $ row [square 3, square 5, square 7]
 Attributes work on it like on anything else: `square 4 & fg ColorCyan`.
 
 ## Collections
+Views are values, so ordinary list code builds them:
 ```haskell
 import Data.List (groupBy, sortOn)
 import Data.Function (on)
@@ -517,8 +543,6 @@ putStrLn $ render $ section "Users by Role"
 
 ## Colors
 
-Add ANSI colors to any element:
-
 ```haskell
 vstack
   [ "The quick brown fox..." & fg ColorRed
@@ -541,7 +565,7 @@ ColorBlue
 ColorMagenta
 ColorCyan
 ColorWhite
-ColorBrightBlack      -- Bright 8
+ColorBrightBlack      -- ... and the other bright variants
 ColorBrightRed
 ColorBrightGreen
 ColorBrightYellow
@@ -551,12 +575,10 @@ ColorBrightCyan
 ColorBrightWhite
 ColorFull 196         -- 256-color palette (0-255)
 ColorTrue 255 128 0   -- 24-bit RGB
-ColorDefault          -- Conditional no-op
+ColorDefault          -- no color (charts pick one from their palette)
 ```
 
-### Color Gradients
-
-Create gradients with extended colors:
+### Gradients
 
 ```haskell
 let strip f xs = row [fg (f i) "█" | i <- xs] & gap 0
@@ -578,8 +600,6 @@ putStrLn $ render $ vstack [palette, redToBlue, greenFade, rainbow]
 </p>
 
 ## Styles
-
-Add ANSI styles to any element:
 
 ```haskell
 vstack
@@ -603,9 +623,7 @@ styleHidden
 styleStrikethrough
 ```
 
-**Combining Styles:**
-
-Chain them. Styles applied one after another merge into a single escape code:
+Chain them; they merge into a single escape code:
 
 ```haskell
 vstack
@@ -617,7 +635,7 @@ vstack
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/pix/layoutz-styles-2.png" width="700">
 </p>
 
-You can also combine colors and styles:
+Colors chain the same way:
 
 ```haskell
 "The quick brown fox..." & styleBold & styleItalic & fg ColorBrightYellow
@@ -625,14 +643,14 @@ You can also combine colors and styles:
 
 ## Charts & Plots
 
-```
-plotLine        Series points label color
-plotPie         Slice value label color
-plotBar         BarItem value label color
-plotStackedBar  StackedBarGroup [BarItem] label
-plotHeatmap     HeatmapData rows rowLabels colLabels
-chart           [(label, value)]
-plotSparkline   [Double]
+```haskell
+plotLine       w h [Series points label color]
+plotPie        w h [Slice value label color]
+plotBar        w h [BarItem value label color]
+plotStackedBar w h [StackedBarGroup [BarItem] label]
+plotHeatmap    (HeatmapData rows rowLabels colLabels)  -- plotHeatmap' cellWidth for narrower cells
+chart          [(label, value)]
+plotSparkline  [Double]
 ```
 
 <details>
@@ -709,8 +727,8 @@ inspiration here.
 
 ## Interactive Apps
 
-`LayoutzApp` uses the [Elm Architecture](https://guide.elm-lang.org/architecture/) where your
-view is a layoutz `View`.
+`LayoutzApp` is the [Elm Architecture](https://guide.elm-lang.org/architecture/) with a layoutz
+`View` as the view.
 
 ```haskell
 data LayoutzApp model msg = LayoutzApp
@@ -721,7 +739,7 @@ data LayoutzApp model msg = LayoutzApp
   }
 ```
 
-Apps that never need a `Cmd` or a `Sub` can skip the boilerplate:
+No `Cmd`s or `Sub`s? Use `sandbox`:
 
 ```haskell
 sandbox :: model -> (msg -> model -> model) -> (model -> View msg) -> LayoutzApp model msg
@@ -732,7 +750,7 @@ commands. `appUpdate` runs on a single thread, so updates never race.
 
 Press **ESC** to exit (see `optQuitKeys` below). Ctrl-C always quits.
 
-### App Options
+### Options
 
 ```haskell
 runApp app                                                -- Full screen, default options
@@ -751,8 +769,8 @@ data Options = Options
 
 `runInline` renders the app below existing terminal output without clearing the screen. Useful for embedding progress bars or spinners in build scripts... use `cmdQuit` to stop programmatically.
 
-Terminal size comes from an ANSI cursor position report, re-queried on resize so `fill` layouts
-follow along (on Windows it's read once at startup).
+On SIGWINCH a full-screen app asks the terminal for its size again (a cursor position report) and redraws,
+so `fill` and `sized` layouts follow the resize. On Windows the size is read once at startup.
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/inline-demo.gif" width="650">
@@ -760,7 +778,7 @@ follow along (on Windows it's read once at startup).
 <sub><a href="examples/InlineBar.hs">InlineBar.hs</a></sub>
 </p>
 
-### Key Types
+### Keys
 
 ```haskell
 -- Printable
@@ -803,6 +821,7 @@ A lone `"\ESC"` is `Nothing` too: it only counts as Esc once nothing follows wit
 ```haskell
 subKeyPress (\key -> ...)    -- Keyboard input
 subEveryMs 100 msg           -- Periodic ticks (interval in ms)
+subAnimationFrame Frame      -- Every frame, with the time in seconds; unsubscribe once nothing moves
 subNone                      -- Nothing
 sub1 <> sub2                 -- Combine (or mconcat [...]); every key handler sees every key
 ```
@@ -912,7 +931,9 @@ Widget state lives in your model, and each message carries the widget's next sta
 ```haskell
 data Msg = Moved (SelectList String) | Picked String | Scrolled Viewport
 
+-- selectList onMove onPick renderItem state
 selectList Moved Picked text (services m) & fill           -- arrows, wheel, click; Enter picks
+-- viewport onScroll state lines
 viewport Scrolled (logView m) (map text (logs m)) & fill   -- wheel, arrows, PgUp/PgDn, scrollbar
 
 selectListOf ["api", "worker"] :: SelectList String        -- start a list
@@ -925,14 +946,10 @@ viewportTop, viewportBottom    :: Viewport                 -- at the bottom, it 
 Test without a terminal: `pressKey (Just "logs") KeyDown view` says what a key sends, and
 `focusOrder view` lists the Tab order.
 
-## Prompts (Ask)
+## Ask
 
-You often just want a one-shot CLI prompt (a spinner, a filter, a file picker)
-without dropping into "Elm-territory" and thinking about a whole flipbook each time.
-
-**layoutz** offers one-shot interactive actions with the `ask*` family. Each takes
-over the tty briefly, returns a value, and leaves a single committed line behind.
-`Nothing` means the user cancelled (Esc / Ctrl-C / Ctrl-D).
+One-shot prompts, no app needed. Each `ask*` takes over the terminal briefly, returns a value,
+and leaves a single line behind. `Nothing` means the user cancelled (Esc / Ctrl-C / Ctrl-D).
 
 ```haskell
 import Layoutz
@@ -947,7 +964,7 @@ main = do
   riddle   <- askWrite "Pose a multi-line riddle" "This thing all things devours…" "" "Ctrl-D to save"
   member   <- askFilter "Search > " ["Bilbo", "Balin", "Dwalin", "Thorin", "Gandalf"] 8 id
   path     <- askFile "." 12
-  askPager longString 0 True
+  askPager longString 0 True   -- height 0 fills the terminal
   answer   <- askSpin "Awaking Smaug…" SpinnerDots (do threadDelay 1500000; pure (42 :: Int))
   pure ()
 ```
@@ -956,7 +973,7 @@ main = do
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-mini.gif" width="650">
 </p>
 
-Each `ask*` returns in `IO`... and a `Maybe` if the user can cancel midway:
+Signatures:
 
 ```haskell
 askInput      prompt placeholder initial       -- IO (Maybe String)
@@ -970,11 +987,10 @@ askPager      content height lineNumbers       -- IO ()
 askSpin       label style task                 -- IO a
 ```
 
-## Progress (loader)
+## Loader
 
-Wrap any list with `loader` to get a live progress bar while you process it: map
-an `IO` action over each item. Unbounded work gets `loaderStream`, a spinner
-with a running count.
+`loader` works like `mapM`, plus a live progress bar, and returns the results. For work of unknown
+length, `loaderStream` shows a spinner and a running count instead.
 
 ```haskell
 _ <- loader "Resizing" imageFiles resize
@@ -982,15 +998,15 @@ _ <- loader "Inserting" rows insertRow
 _ <- loaderStream "Tailing" logLines indexLine
 ```
 
-Pick a `LoaderStyle` with `loaderStyled` / `loaderStreamStyled`
-```
+Pick a `LoaderStyle` with `loaderStyled` / `loaderStreamStyled`:
+```haskell
 loaderBlocks -- (default)
 loaderBar
 loaderAscii
 loaderDots
 loaderLine
 loaderPipes
-LoaderStyle { .. } -- (custom)
+LoaderStyle { .. } -- your own
 ```
 
 ```haskell
@@ -998,7 +1014,7 @@ _ <- loaderStyled loaderAscii "Reindexing" docIds reindex
 _ <- loaderStyled loaderPipes "Crawling" urls fetch
 ```
 
-Every built-in style, then an unbounded stream:
+Every built-in style, then a stream:
 
 ```haskell
 import Layoutz
@@ -1022,7 +1038,7 @@ main = do
 
 ## Examples
 
-Small, copy-pasteable snippets for everyday CLI chores.
+Copy-paste snippets for everyday CLI chores.
 
 <details>
 <summary>Print a deploy / status summary (<code>section</code> + <code>statusCard</code> + <code>kv</code>)</summary>
@@ -1136,47 +1152,10 @@ You need [GHC](https://www.haskell.org/ghcup/) and [Cabal](https://www.haskell.o
 make build     # build library
 make test      # run tests
 make repl      # GHCi with layoutz loaded
-make bench     # layoutz vs Bubble Tea, Brick and ratatui, Linux only, results in bench/README.md
-make clean     # clean build artifacts
+make bench     # layoutz vs Bubble Tea, Brick and ratatui
 ```
 
 Fork, make your change, `make test`, open a PR. Keep it to GHC's boot packages.
-
-## Upgrading from 0.x
-
-1.0 replaces the `Element` typeclass with a single `View` type and `&` attributes. Most code ports by renaming:
-
-| 0.x | 1.0 |
-|---|---|
-| `L`, `Element a => a` | `View m` (helpers: `Model -> View m`) |
-| `layout xs` | `vstack xs` |
-| `tightRow xs` | `row xs & gap 0` |
-| `columns xs` / `columns' n xs` | `row xs & gap 2` / `row xs & gap n` |
-| `withColor c x` | `fg c x` or `x & fg c` |
-| `withStyle StyleBold x` | `styleBold x` or `x & styleBold` |
-| `withStyle (StyleBold <> StyleItalic) x` | `x & styleBold & styleItalic` |
-| `withBorder b x` | `border b x` or `x & border b` |
-| `center' w x` | `centerIn w x` |
-| `underline' g x` | `underline x & glyph g` |
-| `underlineColored g c x` | `underline x & glyph g & accent c` |
-| `hr' g`, `hr'' g n` (same for `vr`) | `hr & glyph g`, `hr & glyph g & size n` |
-| `section' g t xs`, `section'' g t n xs` | `section t xs & glyph g`, `... & size n` |
-| `truncate' n x`, `truncate'' n e x` | `clip n x`, `clip n x & ellipsis e` |
-| `margin p xs` | `vstack xs & margin p` |
-| `alignLeft w "str"` and friends | same, but they take any view |
-| `instance Element` | a function returning `View m` |
-| `LayoutzApp` | same name, `appView` now returns `View msg` (or `sandbox` when there are no effects) |
-| `runAppWith opts app`, `runAppFinal` | `run opts app` (returns the final model) |
-| `AppOptions`, `defaultAppOptions` | `Options`, `defaultOptions` |
-| `optClearOnStart = False, optClearOnExit = False` | `optInline = True` |
-| `CmdNone`, `CmdExit` | `cmdNone`, `cmdQuit` |
-| `CmdBatch cs`, `subBatch ss` | `mconcat cs`, `mconcat ss` (or `<>`) |
-| `executeCmd :: Cmd msg -> IO (Maybe msg)` | `executeCmd :: Cmd msg -> IO [msg]` |
-
-Behaviour changes:
-- Unknown escape sequences (F-keys, Ctrl-arrows, Alt-keys) arrive as `KeySpecial` instead of quitting the app.
-- Every `subKeyPress` handler sees every key, and every message in a combined `Cmd` is delivered.
-- `cmdQuit` lets the other effects in the same command finish before the app exits.
 
 ## Inspiration
 - Original Scala [layoutz](https://github.com/mattlianje/layoutz)

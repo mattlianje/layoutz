@@ -18,8 +18,6 @@ import (
 	"charm.land/lipgloss/v2/table"
 )
 
-const width, height = 200, 60
-
 var (
 	boxStyle = lipgloss.NewStyle().Border(lipgloss.NormalBorder()).Padding(0, 1)
 	green    = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))

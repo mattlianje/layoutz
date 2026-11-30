@@ -1,14 +1,13 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Interactive Task List Demo - Navigate, complete, and add tasks with progress tracking
+Task list demo: pick a task, run it, watch it finish.
 
-- Navigate with Arrow Keys or W/S
-- Press Enter to start a task (shows progress bar and spinner)
-- Press any key to advance progress while task is running
-- Press 'A' to add a new task (type name, then digits for duration)
-- Press Enter/Tab to confirm new task, ESC to cancel
-- Press ESC to quit
+- Up/Down or W/S   move
+- Enter            start a task; any key then advances it
+- A                add a task: type a name, then digits for its duration
+- Enter/Tab        confirm the new task, Esc to cancel
+- Esc              quit
 -}
 
 module Main where

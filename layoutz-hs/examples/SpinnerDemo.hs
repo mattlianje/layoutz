@@ -1,10 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Spinner demo - Shows different spinner animations
-
-Press any key to advance the animation frame
-Press ESC to quit
+Spinner demo: a few spinner styles. Any key advances a frame, Esc quits.
 -}
 
 module Main where

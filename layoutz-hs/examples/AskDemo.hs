@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Ask demo - a tour of the one-shot @ask*@ prompts. Each takes over the tty
+Ask demo: a tour of the one-shot @ask*@ prompts. Each takes over the tty
 briefly, returns a value, and leaves a single committed line behind.
 
 Run with: cabal run ask-demo

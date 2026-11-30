@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {-|
-Inline loading bar demo — renders a gradient progress bar in-place.
+Inline bar demo: a gradient progress bar drawn in place.
 
 Run with: cabal run inline-bar
 -}

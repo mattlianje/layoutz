@@ -17,12 +17,15 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Padding, Paragraph, Row, Table, Widget};
+use ratatui::DefaultTerminal;
 
 const WIDTH: u16 = 200;
 const HEIGHT: u16 = 60;
 
 fn boxed(title: &str) -> Block<'_> {
-    Block::bordered().title(title).padding(Padding::horizontal(1))
+    Block::bordered()
+        .title(title)
+        .padding(Padding::horizontal(1))
 }
 
 fn bar(label: &str, p: f64) -> String {
@@ -71,11 +74,14 @@ fn dashboard(k: i64, area: Rect, buf: &mut Buffer) {
         Constraint::Length(right_w),
     ])
     .areas(area);
-    let [top, bottom] = Layout::vertical([Constraint::Length(15 + 2), Constraint::Length(20 + 2)])
-        .areas(right);
+    let [top, bottom] =
+        Layout::vertical([Constraint::Length(15 + 2), Constraint::Length(20 + 2)]).areas(right);
 
     let outer = boxed("Table");
-    let left = Rect { height: table_h.min(left.height), ..left };
+    let left = Rect {
+        height: table_h.min(left.height),
+        ..left
+    };
     let inner = outer.inner(left);
     outer.render(left, buf);
     table.render(inner, buf);
@@ -87,17 +93,20 @@ fn dashboard(k: i64, area: Rect, buf: &mut Buffer) {
         .render(top, buf);
 
     let cyan = Style::new().fg(Color::Cyan);
-    Paragraph::new(logs.into_iter().map(|l| Line::styled(l, cyan)).collect::<Vec<_>>())
-        .block(boxed("Log"))
-        .render(bottom, buf);
+    Paragraph::new(
+        logs.into_iter()
+            .map(|l| Line::styled(l, cyan))
+            .collect::<Vec<_>>(),
+    )
+    .block(boxed("Log"))
+    .render(bottom, buf);
 }
 
-fn run(busy: bool) -> io::Result<()> {
-    let mut terminal = ratatui::init();
+fn run(terminal: &mut DefaultTerminal, busy: bool) -> io::Result<()> {
     let tick = Duration::from_millis(10);
     let mut next_tick = Instant::now() + tick;
     let mut k: i64 = 1;
-    let result = (|| loop {
+    loop {
         terminal.draw(|f| dashboard(k, f.area(), f.buffer_mut()))?;
         loop {
             let ready = if busy {
@@ -126,9 +135,7 @@ fn run(busy: bool) -> io::Result<()> {
                 }
             }
         }
-    })();
-    ratatui::restore();
-    result
+    }
 }
 
 /// ms per frame, widgets -> cell buffer (what `Terminal::draw` fills before
@@ -158,7 +165,7 @@ fn main() {
         "render" => println!("{:.4}", render_time()),
         "version" => println!("{}", env!("RATATUI_VERSION")),
         "idle" | "busy" => {
-            if let Err(e) = run(mode == "busy") {
+            if let Err(e) = ratatui::run(|terminal| run(terminal, mode == "busy")) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }
