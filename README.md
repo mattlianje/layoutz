@@ -89,8 +89,6 @@ plotLine 50 12 [Series sinePoints "sin(x)" ColorBrightCyan]
 ```
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-plot.png" width="500">
-  <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/PlotDemo.hs">PlotDemo.hs</a></sub>
 </p>
 
 ## Prompt the user
@@ -106,8 +104,6 @@ quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
 ```
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-ask-mini.gif" width="600">
-  <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/AskMini.hs">AskMini.hs</a></sub>
 </p>
 
 ## Show progress bars
