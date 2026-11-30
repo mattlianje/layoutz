@@ -19,7 +19,7 @@ full-screen Elm-style TUIs in pure Haskell. You can use [Layoutz.hs](layoutz-hs/
 </p>
 
 ## Features
-- Zero-deps, 1 header file
+- Zero dependencies
 - Elm-style TUIs: mouse, focus, popups
 - Layout primitives: tables, trees, lists
 - CJK widths
