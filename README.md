@@ -7,10 +7,8 @@
 **Simple, beautiful CLI output**
 
 A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots, and inline or
-full-screen Elm-style TUIs in pure Haskell. Drop [`Layoutz.hs`](layoutz-hs/Layoutz.hs) into your project and use it like a
+full-screen Elm-style TUIs in pure Haskell. Drop [Layoutz.hs](layoutz-hs/Layoutz.hs) into your project and use it like a
 header file.
-
-Also in [Scala](layoutz), [OCaml](layoutz-ocaml), [Clojure](layoutz-clj).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase.gif" width="600">
@@ -30,7 +28,7 @@ Also in [Scala](layoutz), [OCaml](layoutz-ocaml), [Clojure](layoutz-clj).
 - Colors, ANSI styles
 - Terminal charts and plots
 - Widgets: select lists, viewports, buttons, spinners, progress bars
-- One-shot prompts (`ask*`) and progress `loader`s
+- One-shot prompts, and progress wrappers
 - Kitty graphics support
 - Custom elements are just functions
 - Easy porting to MicroHs
@@ -69,7 +67,7 @@ where you will find more prior art. Layoutz aims to do some things differently:
 
 
 ## TUIs
-Just fill in a [`LayoutzApp`](#interactive-apps), then call `runApp`:
+Just fill in a **LayoutzApp**, then call `runApp`:
 ```haskell
 data LayoutzApp model msg = LayoutzApp
   { appInit          :: (model, Cmd msg)
