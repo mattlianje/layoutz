@@ -162,17 +162,19 @@ n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
 
 
 ## Core Concepts
-- Everything is a `View m`. `render` turns one into a `String`.
-- Views are plain values: build big ones by combining small ones.
+- Everything is a `View m`. `render` turns it into a `String`.
 - `vstack` stacks views top to bottom, `row` left to right.
-- Constructors take **content**; everything else is an **attribute** applied with `&`:
+- Content goes in the constructor. Everything else is an attribute, added with `&`:
 ```haskell
 box "Status" ["All systems go"] & border BorderRound & fg ColorGreen
 ```
-- Attributes are just `View m -> View m` functions, so `fg ColorGreen $ box ...` works too.
+- Your own elements are just functions that return a `View m`:
+```haskell
+statusLine :: String -> Bool -> View m
+statusLine name ok = row [text name, if ok then "up" else "down"]
+```
 
-The `m` is the message type sent by [clickable](#mouse) parts. A view without handlers fits any `m`,
-so write helpers as `Model -> View m` and they drop into any app.
+`m` is the message type for [clickable](#mouse) parts. A view with no handlers fits any `m`.
 
 ### String literals
 With `OverloadedStrings`, a string literal is a view:
