@@ -787,11 +787,6 @@ data Options = Options
   , optMaxFps    :: Int           -- frame cap, default 60
   }
 ```
-<p align="center">
-<img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/inline-demo.gif" width="650">
-<br>
-<sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/InlineBar.hs">InlineBar.hs</a></sub>
-</p>
 
 ### Keys
 
