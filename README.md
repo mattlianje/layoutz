@@ -120,27 +120,9 @@ quest  <- askConfirm "Venture on the quest?" True "Yes" "No"
 ## Show progress bars
 Wrap any list with `loader` for a live bar, or use `loaderStream` for a spinner.
 ```haskell
-import Layoutz
-import Control.Concurrent (threadDelay)
-
-files :: [String]
-files = ["img-" ++ show i ++ ".png" | i <- [1 .. 80 :: Int]]
-
-resize :: String -> IO ()
-resize _ = threadDelay 40000
-
-logLines :: [String]
-logLines = ["line " ++ show i | i <- [1 .. 120 :: Int]]
-
-indexLine :: String -> IO ()
-indexLine _ = threadDelay 25000
-
-main :: IO ()
-main = do
-  _ <- loader "Resizing" files resize
-  _ <- loaderStream "Tailing" logLines indexLine
-  n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
-  pure ()
+_ <- loader "Resizing" files resize
+_ <- loaderStream "Tailing" logLines indexLine
+n <- askSpin "Awaking Smaug…" SpinnerDots (threadDelay 1500000 >> pure 42)
 ```
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-loader.gif" width="600">
@@ -283,8 +265,8 @@ main = runApp $ sandbox () (\_ m -> m) $ \_ ->
     , box "wave" [sized wave & fill] & fill
     ] & fill
   where
-    wave w h = plotLine (w - 6) (h - 4)
-      [Series [(x, sin x) | x <- [0, 0.05 .. fromIntegral w / 3]] "sin" ColorCyan]
+    wave w h = plotLine (w - 6) (h - 4) [Series points "sin" ColorCyan]
+      where points = [(x, sin x) | x <- [0, 0.05 .. fromIntegral w / 3]]
 ```
 
 <p align="center">
@@ -490,6 +472,9 @@ kittyRGB    pixels w h 18 9   -- raw RGB  pxW pxH     -> cols rows
 kittyRGBA   pixels w h 18 9   -- raw RGBA pxW pxH     -> cols rows
 ```
 
+<details>
+<summary>Code</summary>
+
 ```haskell
 let (w, h) = (96, 96)
     pixels = [ channel i | i <- [0 .. w * h * 4 - 1] ]
@@ -503,6 +488,9 @@ let (w, h) = (96, 96)
 
 putStrLn $ render $ box "gradient" [kittyRGBA pixels w h 18 9]
 ```
+
+</details>
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/haskell-kitty-2.png" width="600">
 </p>
@@ -603,6 +591,9 @@ ColorDefault          -- no color (charts pick one from their palette)
 
 ### Gradients
 
+<details>
+<summary>Code</summary>
+
 ```haskell
 let strip f xs = row [fg (f i) "█" | i <- xs] & gap 0
     palette    = strip ColorFull [16, 19 .. 205]
@@ -617,6 +608,8 @@ let strip f xs = row [fg (f i) "█" | i <- xs] & gap 0
 
 putStrLn $ render $ vstack [palette, redToBlue, greenFade, rainbow]
 ```
+
+</details>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-color-1.png" width="700">
@@ -906,6 +899,9 @@ pressKey (Just "logs") KeyDown view  -- what a key would send, no tty
 focusOrder view                      -- the Tab order
 ```
 
+<details>
+<summary>Code</summary>
+
 ```haskell
 import Layoutz
 
@@ -915,7 +911,7 @@ main :: IO ()
 main = runApp LayoutzApp
   { appInit = (([0, 0, 0], "a"), cmdNone)
   , appUpdate = \msg (ns, f) -> case msg of
-      Add i d   -> (([if i == j then n + d else n | (j, n) <- zip [0 ..] ns], f), cmdNone)
+      Add i d   -> ((bump i d ns, f), cmdNone)
       Next i    -> ((ns, f), cmdFocus (names !! ((i + 1) `mod` 3)))
       Reset     -> ((map (const 0) ns, f), cmdNone)
       Focused n -> ((ns, n), cmdNone)
@@ -927,6 +923,7 @@ main = runApp LayoutzApp
   }
   where
     names = ["a", "b", "c"]
+    bump i d = zipWith (\j n -> if i == j then n + d else n) [0 ..]
     pane i name n = box name [display n] & fixedWidth 10
       & focusable name
       & focusStyle (fg ColorCyan . border BorderDouble)
@@ -936,6 +933,8 @@ main = runApp LayoutzApp
           KeyEnter -> Just (Next i)
           _        -> Nothing)
 ```
+
+</details>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-mini.gif" width="480">
@@ -964,7 +963,8 @@ viewportBottom                      -- sticks to the bottom (or viewportTop)
 & fill, & fixedHeight n             -- room to scroll in
 ```
 
-Concretely:
+<details>
+<summary>Example</summary>
 
 ```haskell
 import Layoutz
@@ -982,17 +982,21 @@ main = runApp LayoutzApp
       Scrolled v' -> (Model s ls v', cmdNone)
   , appSubscriptions = const subNone
   , appView = \(Model s ls v) -> row
-      [ box "nato" [selectList Moved Picked (pick s) s & fill] & fixedWidth 16
-          & focusable "nato" & focusStyle (fg ColorCyan . border BorderDouble)
-      , box "picked" [viewport Scrolled v (map text ls) & fill] & fixedWidth 20
-          & focusable "picked" & focusStyle (fg ColorCyan . border BorderDouble)
+      [ pane "nato" 16 (selectList Moved Picked (pick s) s)
+      , pane "picked" 20 (viewport Scrolled v (map text ls))
       ] & fixedHeight 9
   }
   where
+    pane name n body = box name [body & fill] & fixedWidth n
+      & focusable name
+      & focusStyle (fg ColorCyan . border BorderDouble)
     pick s w = text w & if selectedItem s == Just w then styleReverse else id
-    nato = words "alfa bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike \
-                 \november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu"
+    nato = words "alfa bravo charlie delta echo foxtrot golf hotel india \
+                 \juliett kilo lima mike november oscar papa quebec romeo \
+                 \sierra tango uniform victor whiskey xray yankee zulu"
 ```
+
+</details>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/widgets-mini.gif" width="480">
@@ -1053,8 +1057,7 @@ _ <- loaderStream "Tailing" logLines indexLine
 ```
 
 Pick a loader style:
-```haskel
-l
+```haskell
 loaderBlocks -- (default)
 loaderBar
 loaderAscii
@@ -1085,7 +1088,9 @@ data LoaderStyle = LoaderStyle
   }
 ```
 
-All default styles in action:
+<details>
+<summary>All default styles in action</summary>
+
 ```haskell
 import Layoutz
 import Control.Concurrent (threadDelay)
@@ -1101,6 +1106,8 @@ main = do
   _ <- loaderStream "Streaming" [1..90] (const (threadDelay 45000))
   pure ()
 ```
+
+</details>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/loader.gif" width="600">

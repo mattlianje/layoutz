@@ -15,13 +15,15 @@ main = runApp LayoutzApp
       Scrolled v' -> (Model s ls v', cmdNone)
   , appSubscriptions = const subNone
   , appView = \(Model s ls v) -> row
-      [ box "nato" [selectList Moved Picked (pick s) s & fill] & fixedWidth 16
-          & focusable "nato" & focusStyle (fg ColorCyan . border BorderDouble)
-      , box "picked" [viewport Scrolled v (map text ls) & fill] & fixedWidth 20
-          & focusable "picked" & focusStyle (fg ColorCyan . border BorderDouble)
+      [ pane "nato" 16 (selectList Moved Picked (pick s) s)
+      , pane "picked" 20 (viewport Scrolled v (map text ls))
       ] & fixedHeight 9
   }
   where
+    pane name n body = box name [body & fill] & fixedWidth n
+      & focusable name
+      & focusStyle (fg ColorCyan . border BorderDouble)
     pick s w = text w & if selectedItem s == Just w then styleReverse else id
-    nato = words "alfa bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike \
-                 \november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu"
+    nato = words "alfa bravo charlie delta echo foxtrot golf hotel india \
+                 \juliett kilo lima mike november oscar papa quebec romeo \
+                 \sierra tango uniform victor whiskey xray yankee zulu"

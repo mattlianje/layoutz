@@ -8,7 +8,7 @@ main :: IO ()
 main = runApp LayoutzApp
   { appInit = (([0, 0, 0], "a"), cmdNone)
   , appUpdate = \msg (ns, f) -> case msg of
-      Add i d   -> (([if i == j then n + d else n | (j, n) <- zip [0 ..] ns], f), cmdNone)
+      Add i d   -> ((bump i d ns, f), cmdNone)
       Next i    -> ((ns, f), cmdFocus (names !! ((i + 1) `mod` 3)))
       Reset     -> ((map (const 0) ns, f), cmdNone)
       Focused n -> ((ns, n), cmdNone)
@@ -20,6 +20,7 @@ main = runApp LayoutzApp
   }
   where
     names = ["a", "b", "c"]
+    bump i d = zipWith (\j n -> if i == j then n + d else n) [0 ..]
     pane i name n = box name [display n] & fixedWidth 10
       & focusable name
       & focusStyle (fg ColorCyan . border BorderDouble)

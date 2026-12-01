@@ -10,5 +10,5 @@ main = runApp $ sandbox () (\_ m -> m) $ \_ ->
     , box "wave" [sized wave & fill] & fill
     ] & fill
   where
-    wave w h = plotLine (w - 6) (h - 4)
-      [Series [(x, sin x) | x <- [0, 0.05 .. fromIntegral w / 3]] "sin" ColorCyan]
+    wave w h = plotLine (w - 6) (h - 4) [Series points "sin" ColorCyan]
+      where points = [(x, sin x) | x <- [0, 0.05 .. fromIntegral w / 3]]
