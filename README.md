@@ -1009,6 +1009,9 @@ main = runApp LayoutzApp
 One-shot prompts, no app needed. Each `ask*` takes over the terminal briefly, returns a value,
 and leaves a single line behind. `Nothing` means the user cancelled (Esc / Ctrl-C / Ctrl-D).
 
+<details>
+<summary>Code</summary>
+
 ```haskell
 import Layoutz
 import Control.Concurrent (threadDelay)
@@ -1031,6 +1034,8 @@ main = do
                 (threadDelay 1500000 >> pure (42 :: Int))
   pure ()
 ```
+
+</details>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-mini.gif" width="650">
