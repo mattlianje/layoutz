@@ -73,8 +73,10 @@ data LayoutzApp model msg = LayoutzApp
   , appView          :: model -> View msg
   }
 ```
-You have built-in commands and subscriptions for IO tasks, timers, delayed messages and key input, and
-any element can be made [clickable](#mouse)...
+Out of the box you get:
+- Commands and subscriptions for common IO tasks
+- Timers, delayed messages and key input
+- Support for making any element [clickable](#mouse)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
@@ -150,18 +152,16 @@ main = do
 where you will find more prior art. Layoutz aims to do some things differently:
 - One header file with no deps you can easily vendor for yourself
 - A simple, familiar Elm-style model (no vty to learn)
-     - `update` is a pure function returning `(model, Cmd msg)`, not `EventM` code
+     - `update` is a pure function returning `(model, Cmd msg)`, not `EventM` codes
 - Styles go on your views and are compositional w/ no "attribute map"
 - Inline apps, one-shot prompts are built in
 
 ## Performance
-Layoutz is fast (5X faster than Go's Bubbletea) and nimble, with a low memory footprint. The same dashboard drawn by layoutz, Bubble Tea, Brick and ratatui
+Layoutz is fast (5X faster than Go's Bubbletea) and nimble, with a low memory footprint. Methodology and sources in [bench/](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/bench/README.md)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-hs/bench/results.svg" width="700">
 </p>
-
-How it's measured and the full table are in [bench/](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/bench/README.md).
 
 ## Reference
 
@@ -255,31 +255,46 @@ vr & glyph "|" & size 5     -- custom char + height
 ```
 
 #### Sizing
-You usually want a sidebar that stays put and a main pane that takes the rest, even when the
-terminal is resized. This is why layoutz has `fill`. Views draw at their natural size, and `fill`
-makes one take the room its parent offers: the leftover width of a `row`, the leftover height of
-a `vstack`, or the whole terminal at an app's root.
-```haskell
-renderIn 40 6 $
-  row [ box "nav" ["home", "logs"] & fixedWidth 12
-      , box "main" ["hello"] & fill
-      ] & fill
--- ┌───nav────┐ ┌──────────main───────────┐
--- │ home     │ │ hello                   │
--- │ logs     │ │                         │
--- │          │ │                         │
--- │          │ │                         │
--- └──────────┘ └─────────────────────────┘
+You often want components that stay put in your terminal at rest and occupy the canvas, but
+stretch and contract when the terminal is resized.
 
+This is why layoutz has `fill`. Views draw at their natural size, and `fill` makes one take the
+room its parent offers: the leftover width of a `row`, the leftover height of a `vstack`, or the
+whole terminal at an app's root.
+
+```
+fill view              -- take the room the parent offers
 fixedWidth 20 view     -- exactly 20 wide: padded or cut
-fixedHeight 5 view
+fixedHeight 5 view     -- exactly 5 tall
+sized (\w h -> view)   -- built from the room it gets, redrawn on resize
 renderIn 80 24 view    -- render with 80x24 of room, like an app's root
 width view             -- natural size in cells
 height view
-
--- built from the room it gets, so it redraws as the terminal is resized
-sized (\w h -> plotLine (w - 8) (h - 2) series) & fill
 ```
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+import Layoutz
+
+main :: IO ()
+main = runApp $ sandbox () (\_ m -> m) $ \_ ->
+  row
+    [ box "nav" ["home", "logs", "plots"] & fixedWidth 12
+    , box "wave" [sized wave & fill] & fill
+    ] & fill
+  where
+    wave w h = plotLine (w - 6) (h - 4)
+      [Series [(x, sin x) | x <- [0, 0.05 .. fromIntegral w / 3]] "sin" ColorCyan]
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/sizing-mini.gif" width="600">
+  <br>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/SizingMini.hs">SizingMini.hs</a></sub>
+</p>
+
+And here is the slightly more advanced focus demo:
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-resize.gif" width="600">
   <br>
@@ -452,9 +467,7 @@ spinner "Loading" frame SpinnerArrow    -- ← ↖ ↑ ↗ → ↘ ↓ ↙
 
 #### Inline images
 
-Inline raster images via the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
-An image takes up exactly the number of cells you give it, so you can put it in boxes, rows
-and tables like any other element.
+Inline raster images via the [kitty protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
 
 ```haskell
 img <- kittyImageFile "pix/sakuraba.png" 35 14   -- PNG sized to 35×14 cells
@@ -498,8 +511,7 @@ You'll need a terminal that supports kitty graphics (kitty, WezTerm, Ghostty).
 
 ## Custom elements
 
-A custom element is just a function that returns a `View`. Build it from other views, or
-from lines of text you draw yourself:
+A custom element is just a function that returns a `View`:
 
 ```haskell
 square :: Int -> View m
@@ -519,10 +531,8 @@ putStrLn $ render $ row [square 3, square 5, square 7]
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-squares.png" width="600">
 </p>
 
-And you can style it like anything else: `square 4 & fg ColorCyan`.
-
 ## Views from data
-You can build views with plain list code:
+Since views are plain values you can leverage the full power of Haskell's functional collections to generate them:
 ```haskell
 import Data.List (groupBy, sortOn)
 import Data.Function (on)
@@ -629,7 +639,7 @@ vstack
 styleBold
 styleDim
 styleItalic
-styleUnderline  -- the ANSI style; 'underline' draws a rule below instead
+styleUnderline
 styleBlink
 styleReverse
 styleHidden
@@ -641,7 +651,6 @@ You can chain them:
 ```haskell
 vstack
   [ "The quick brown fox..." & styleBold & styleItalic & styleUnderline
-    -- one escape code: ESC[1;3;4m
   , "The quick brown fox..." & styleBold & styleReverse
   ]
 ```
@@ -843,105 +852,152 @@ View, Cmd and Sub are all Functors, so you can embed a child component with `fma
 ### Mouse
 
 Mouse support usually means parsing escape codes and working out what's under the cursor. This is
-why layoutz has two functions
+why layoutz has `onClick` and `onScroll`. Put them on any view and clicks and scrolls come back as
+messages. A click goes to the innermost handler under it, and bubbles up if there's none.
+
 ```
-onClick
-onScroll
+onClick msg                 -- left click
+onScroll (\notches -> msg)  -- wheel: +1 per notch down, -1 up
+button "label" msg          -- clickable label
+clickAt (row, col) view     -- what a click would send, no tty
+scrollAt 1 (row, col) view  -- what a wheel notch would send
 ```
-You can put them on any (sub) view in your component tree and clicks/scrolls come back as messages.
 
 ```haskell
 import Layoutz
 
-data Msg = Inc | Dec
-
-counter :: LayoutzApp Int Msg
-counter = sandbox 0 step $ \n ->
-  row [button "-" Dec, display n, button "+" Inc]
-    & onScroll (\d -> if d > 0 then Dec else Inc)
-  where
-    step Inc = (+ 1)
-    step Dec = subtract 1
+data Msg = Inc | Dec | Reset
 
 main :: IO ()
-main = runApp counter
+main = runApp $ sandbox (0 :: Int) step $ \n ->
+  box "counter" [row [button "-" Dec, display n, button "+" Inc]]
+    & onScroll (\d -> if d > 0 then Dec else Inc)
+    & onClick Reset
+  where
+    step Inc   = (+ 1)
+    step Dec   = subtract 1
+    step Reset = const 0
 ```
 
-```haskell
-onClick msg                             -- left click
-onScroll (\notches -> ...)              -- wheel: +1 per notch down, -1 up
-button "label" msg                      -- clickable label
-clickAt (0, 1) (appView counter 0)      -- Just Dec, no terminal needed
-scrollAt 1 (0, 1) (appView counter 0)   -- Just Dec, one notch down
-```
+In the gif, teal is a click and pink is a wheel notch over the number. The last click lands on the
+number itself, which has no handler, so it bubbles up to the box's `onClick Reset`.
 
-Clicks go to the innermost handler and bubble up.
-
-<sub>[ClickDemo.hs](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/ClickDemo.hs)</sub>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/mouse-mini.gif" width="300">
+  <br>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/MouseMini.hs">MouseMini.hs</a></sub>
+</p>
 
 ### Focus
 
-With more than one pane, you need to know which one the keys go to, and you don't want a
-`focused` field passed into every view (it gets tedious). 
+If you've written Elm-apps with multiple "panes" or "pages" - you know you need to thread where
+you are into your state (with "tab" handling and case to hop tabs in every update and view). This gets tedious... fast.
 
-This is why layoutz has `focusable`: you mark your views and
-the runtime tracks focus for you. Tab and Shift-Tab cycle through them, clicking one focuses it,
-and the first one starts out focused.
+This is why layoutz has `focusable` and the below functions. You can name a view and the runtime tracks focus for you: Tab and
+Shift-Tab cycle, a click focuses.
 
-```haskell
-box "services" [list]
-  & focusable "services"
-  & focusStyle (fg ColorCyan . border BorderDouble)
-  & onKey (\k -> case k of
-      KeyEnter -> Just Restart
-      _        -> Nothing)
 ```
-
-`focusStyle` is only drawn while the view has focus, so there's no focus state to keep in your model.
-
-`onKey` gives a view its own keys. Inside a `focusable` they only arrive while it has focus. Outside
-one, they arrive whenever nothing focused took the key. Return `Nothing` and the key falls through
-to `subKeyPress`.
-
-```haskell
+focusable "logs"                     -- can hold the keyboard: Tab, Shift-Tab, click
+focusStyle (border BorderDouble)     -- only drawn while focused
+onKey (\k -> Just msg)               -- keys while focused
 cmdFocus "logs"                      -- move focus from appUpdate
 subFocus Focused                     -- hear about it when focus moves
 pressKey (Just "logs") KeyDown view  -- what a key would send, no tty
 focusOrder view                      -- the Tab order
 ```
 
+```haskell
+import Layoutz
+
+data Msg = Add Int Int | Next Int | Reset | Focused String
+
+main :: IO ()
+main = runApp LayoutzApp
+  { appInit = (([0, 0, 0], "a"), cmdNone)
+  , appUpdate = \msg (ns, f) -> case msg of
+      Add i d   -> (([if i == j then n + d else n | (j, n) <- zip [0 ..] ns], f), cmdNone)
+      Next i    -> ((ns, f), cmdFocus (names !! ((i + 1) `mod` 3)))
+      Reset     -> ((map (const 0) ns, f), cmdNone)
+      Focused n -> ((ns, n), cmdNone)
+  , appSubscriptions = const (subFocus Focused)
+  , appView = \(ns, f) -> vstack
+      [ row (zipWith3 pane [0 ..] names ns)
+      , text ("focus: " <> f) & styleDim
+      ] & onKey (\k -> if k == KeyChar 'r' then Just Reset else Nothing)
+  }
+  where
+    names = ["a", "b", "c"]
+    pane i name n = box name [display n] & fixedWidth 10
+      & focusable name
+      & focusStyle (fg ColorCyan . border BorderDouble)
+      & onKey (\k -> case k of
+          KeyUp    -> Just (Add i 1)
+          KeyDown  -> Just (Add i (-1))
+          KeyEnter -> Just (Next i)
+          _        -> Nothing)
+```
+
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus.gif" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-mini.gif" width="480">
   <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/FocusDemo.hs">FocusDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/FocusMini.hs">FocusMini.hs</a></sub>
 </p>
 
 ### Widgets
 
-Every TUI ends up needing a list you can arrow through or a log pane that scrolls. This is why
-layoutz has `selectList` and `viewport`. Their state lives in your model like everything else: a
-widget's messages carry its new state, so `appUpdate` just stores it. Give widgets a height with
-`fill` or `fixedHeight`.
+Another common TUI situation is simply arrowing around a list, or scrolling through a log. The annoying part
+is keeping the cursor on screen, which depends on how tall the thing ended up, and `appUpdate` has
+no idea.
+
+This is why layoutz has `selectList` and `viewport`. They handle the keys, wheel and clicks, and
+work out their next state at draw time, when the size is known.
+
+That state comes back in the
+message, so `appUpdate` just stores it.
+
+```
+selectList onMove onPick draw list  -- arrows, PgUp/PgDn, wheel, click; Enter picks
+viewport onScroll state lines       -- arrows, PgUp/PgDn, wheel
+selectListOf ["api", "worker"]      -- a new list
+selectedItem list                   -- Maybe a
+viewportBottom                      -- sticks to the bottom (or viewportTop)
+& fill, & fixedHeight n             -- room to scroll in
+```
+
+Concretely:
 
 ```haskell
+import Layoutz
+
+data Model = Model (SelectList String) [String] Viewport
+
 data Msg = Moved (SelectList String) | Picked String | Scrolled Viewport
 
--- selectList onMove onPick render state, viewport onScroll state lines
--- arrows, wheel, click; Enter picks
-selectList Moved Picked text (services m) & fill
-
--- wheel, arrows, PgUp/PgDn
-viewport Scrolled (logView m) (map text (logs m)) & fill
-
-selectListOf ["api", "worker"]  -- a new list
-selectedItem (services m)       -- Maybe String
-viewportBottom                  -- sticks to the bottom (or viewportTop)
+main :: IO ()
+main = runApp LayoutzApp
+  { appInit = (Model (selectListOf nato) [] viewportBottom, cmdNone)
+  , appUpdate = \msg (Model s ls v) -> case msg of
+      Moved s'    -> (Model s' ls v, cmdNone)
+      Picked w    -> (Model s (ls <> [w]) v, cmdNone)
+      Scrolled v' -> (Model s ls v', cmdNone)
+  , appSubscriptions = const subNone
+  , appView = \(Model s ls v) -> row
+      [ box "nato" [selectList Moved Picked (pick s) s & fill] & fixedWidth 16
+          & focusable "nato" & focusStyle (fg ColorCyan . border BorderDouble)
+      , box "picked" [viewport Scrolled v (map text ls) & fill] & fixedWidth 20
+          & focusable "picked" & focusStyle (fg ColorCyan . border BorderDouble)
+      ] & fixedHeight 9
+  }
+  where
+    pick s w = text w & if selectedItem s == Just w then styleReverse else id
+    nato = words "alfa bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike \
+                 \november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu"
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/widgets.gif" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/widgets-mini.gif" width="480">
   <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/NapkinDemo.hs">NapkinDemo.hs</a></sub>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/WidgetsMini.hs">WidgetsMini.hs</a></sub>
 </p>
 
 ## Prompts
@@ -990,17 +1046,15 @@ askSpin       label style task                 -- IO a
 
 ## Progress bars
 
-`loader` works like `mapM`, plus a live progress bar, and returns the results. For work of unknown
-length, `loaderStream` shows a spinner and a running count instead.
-
 ```haskell
 _ <- loader "Resizing" imageFiles resize
 _ <- loader "Inserting" rows insertRow
 _ <- loaderStream "Tailing" logLines indexLine
 ```
 
-Pick a `LoaderStyle` with `loaderStyled` / `loaderStreamStyled`:
-```haskell
+Pick a loader style:
+```haskel
+l
 loaderBlocks -- (default)
 loaderBar
 loaderAscii
@@ -1015,7 +1069,7 @@ _ <- loaderStyled loaderAscii "Reindexing" docIds reindex
 _ <- loaderStreamStyled loaderPipes "Crawling" urls fetch
 ```
 
-Or make your own. Start from a preset and change the fields you want:
+Or make your own:
 ```haskell
 loaderAscii { lsFill = '#', lsHead = "", lsColor = ColorRed }
 
@@ -1031,8 +1085,7 @@ data LoaderStyle = LoaderStyle
   }
 ```
 
-Here they all are, plus a stream:
-
+All default styles in action:
 ```haskell
 import Layoutz
 import Control.Concurrent (threadDelay)

@@ -105,6 +105,38 @@ executable focus-demo
   default-language:    Haskell2010
   ghc-options:         -Wall
 
+executable sizing-mini
+  main-is:             SizingMini.hs
+  build-depends:       base >= 4.7 && < 5
+                     , layoutz
+  hs-source-dirs:      examples
+  default-language:    Haskell2010
+  ghc-options:         -Wall
+
+executable mouse-mini
+  main-is:             MouseMini.hs
+  build-depends:       base >= 4.7 && < 5
+                     , layoutz
+  hs-source-dirs:      examples
+  default-language:    Haskell2010
+  ghc-options:         -Wall
+
+executable focus-mini
+  main-is:             FocusMini.hs
+  build-depends:       base >= 4.7 && < 5
+                     , layoutz
+  hs-source-dirs:      examples
+  default-language:    Haskell2010
+  ghc-options:         -Wall
+
+executable widgets-mini
+  main-is:             WidgetsMini.hs
+  build-depends:       base >= 4.7 && < 5
+                     , layoutz
+  hs-source-dirs:      examples
+  default-language:    Haskell2010
+  ghc-options:         -Wall
+
 executable napkin-demo
   main-is:             NapkinDemo.hs
   build-depends:       base >= 4.7 && < 5
