@@ -840,9 +840,10 @@ View, Cmd and Sub are all Functors, so you can embed a child component with `fma
 
 ### Mouse
 
-Mouse support usually means parsing escape codes and working out what's under the cursor. This is
-why layoutz has `onClick` and `onScroll`. Put them on any view and clicks and scrolls come back as
-messages. A click goes to the innermost handler under it, and bubbles up if there's none.
+Mouse support usually means parsing escape codes and working out what's under the cursor. 
+
+This is why layoutz has `onClick` and `onScroll` (+ the below functions). Put them on any view, and clicks and scrolls come back as
+messages.
 
 ```
 onClick msg                 -- left click
