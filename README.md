@@ -95,8 +95,8 @@ finder in a short file:
 
 ## Draw plots
 ```haskell
-let sinePoints = [(x, sin x * 5) | x <- [0, 0.15 .. 7.5]]
-plotLine 50 12 [Series sinePoints "sin(x)" ColorBrightCyan]
+sine = plotLine 50 12 [Series points "sin(x)" ColorBrightCyan]
+  where points = [(x, 5 * sin x) | x <- [0, 0.15 .. 7.5]]
 ```
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/hs-plot.png" width="500">
