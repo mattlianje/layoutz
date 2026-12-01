@@ -748,7 +748,7 @@ inspiration here.
 
 ## Interactive apps
 
-`LayoutzApp` is the [Elm Architecture](https://guide.elm-lang.org/architecture/) with a layoutz
+`LayoutzApp` is just [TEA](https://guide.elm-lang.org/architecture/) with a layoutz
 `View` as the view.
 
 ```haskell
@@ -760,7 +760,7 @@ data LayoutzApp model msg = LayoutzApp
   }
 ```
 
-No commands or subscriptions? Use `sandbox`:
+`sandbox` is a shorthand for little animation apps with no commands or subscriptions:
 
 ```haskell
 sandbox :: model
@@ -768,8 +768,6 @@ sandbox :: model
         -> (model -> View msg)
         -> LayoutzApp model msg
 ```
-
-Press **ESC** to exit (see `optQuitKeys` below). Ctrl-C always quits.
 
 ### Options
 
@@ -789,12 +787,6 @@ data Options = Options
   , optMaxFps    :: Int           -- frame cap, default 60
   }
 ```
-
-`runInline` renders the app below existing terminal output without clearing the screen. Useful for embedding progress bars or spinners in build scripts... use `cmdQuit` to stop programmatically.
-
-Full-screen apps redraw when you resize the terminal, and `fill` and `sized` layouts follow along.
-On Windows the size is only read at startup.
-
 <p align="center">
 <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/inline-demo.gif" width="650">
 <br>
@@ -829,16 +821,6 @@ KeyCtrl Char        -- Ctrl+'C', Ctrl+'Q', etc.
 KeySpecial String   -- Everything else: F-keys, Ctrl-arrows, Alt-keys...
 ```
 
-The decoder behind these is pure, if you want to test against raw bytes or read input yourself:
-
-```haskell
--- first input + leftover, Nothing if incomplete
-parseInput :: String -> Maybe (Input, String)
-
-parseInput "\ESC[Ax"        -- Just (InputKey KeyUp, "x")
-parseInput "\ESC[<0;10;5M"  -- Just (InputMouse (MouseEvent 0 (4, 9) True), "")
-```
-
 ### Subscriptions
 
 ```haskell
@@ -865,11 +847,14 @@ View, Cmd and Sub are all Functors, so you can embed a child component with `fma
 ### Mouse
 
 Mouse support usually means parsing escape codes and working out what's under the cursor. This is
-why layoutz has `onClick` and `onScroll`: put them on any view, and clicks come back as messages.
-Full-screen apps only.
+why layoutz has two functions
+```
+onClick
+onScroll
+```
+You can put them on any (sub) view in your component tree and clicks/scrolls come back as messages.
 
 ```haskell
-{-# LANGUAGE OverloadedStrings #-}
 import Layoutz
 
 data Msg = Inc | Dec
@@ -900,7 +885,9 @@ Clicks go to the innermost handler and bubble up.
 ### Focus
 
 With more than one pane, you need to know which one the keys go to, and you don't want a
-`focused` field passed into every view. This is why layoutz has `focusable`: mark your views and
+`focused` field passed into every view (it gets tedious). 
+
+This is why layoutz has `focusable`: you mark your views and
 the runtime tracks focus for you. Tab and Shift-Tab cycle through them, clicking one focuses it,
 and the first one starts out focused.
 
