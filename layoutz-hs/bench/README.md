@@ -4,18 +4,16 @@ layoutz, [Bubble Tea](https://github.com/charmbracelet/bubbletea),
 [Brick](https://github.com/jtdaugherty/brick) and
 [ratatui](https://github.com/ratatui/ratatui) drawing the same dashboard, as
 close as each library allows
-([Dashboard.hs](Dashboard.hs), [bubbletea/main.go](bubbletea/main.go),
-[brick/Main.hs](brick/Main.hs), [ratatui/src/main.rs](ratatui/src/main.rs)).
-How it is measured: [Main.hs](Main.hs).
 
-This is not here to "dunk" on anyone. Every library here renders a frame in
+This is not here to "dunk" on anyone. 
+
+Every library here renders a frame in
 under 2 ms, well inside the ~16 ms a 60 Hz screen gives it, so past that point
-the human eye can't tell them apart. They are mature and well tuned, which is
+the human eye can't tell them apart. 
+
+They are mature and well tuned, which is
 what makes them good lighthouses: fixed points to steer by as we optimize the
 layoutz runtime.
-
-`make bench` (Linux only) re-runs everything and rewrites
-the chart and the table below. Lower is better everywhere.
 
 <!-- results:start, written by `make bench`, edits in here are lost -->
 
