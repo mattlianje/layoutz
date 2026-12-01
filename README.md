@@ -46,14 +46,10 @@ import Layoutz
 ```
 
 ## Core concepts
-- Everything you draw is a `View m`
-   - `render` turns it into a String
-- Your own elements are just functions. Anything that returns a `View m` works like a built-in.
-- `m` is the message a view sends when it's [clicked](#mouse) or scrolled. Views with no handlers, like `text` and `box`, work for any `m`, so they fit into any app.
-- `View` has a few instances:
-  - `IsString`: with OverloadedStrings, `"hello"` is a view, so `vstack ["Hello", "World"]` just works
-  - `Show`: views print already rendered in GHCi
-  - `Functor`: `fmap ChildMsg` embeds a child component's view in a parent
+- Everything you draw is a `View m`, `render` gives you back an ANSI String.
+- Make custom element that composes with the built-ins by writing any function that returns a `View`.
+- `m` is the message a view sends when it's [clicked](#mouse) or scrolled.
+- `View`s are functors so `fmap ChildMsg` embeds a child views in its component tree parent.
 
 ## Of note...
 - With LLM's, boilerplate code that formats & "pretty-prints" is cheaper than ever...
