@@ -53,10 +53,9 @@ formatted output, that's the whole API:
 putStrLn $ render $ box "Status" ["all good"]
 ```
 
-- **Your own elements are just functions.** Anything that returns a `View m` works like a built-in.
-- **`m` is the message a view sends** when it's [clicked](#mouse) or scrolled, so `button "+" Inc` is a
-  `View Msg`. Views with no handlers, like `text` and `box`, work for any `m`, so they fit into any app.
-- **`View` has a few instances:**
+- Your own elements are just functions. Anything that returns a `View m` works like a built-in.
+- `m` is the message a view sends when it's [clicked](#mouse) or scrolled. Views with no handlers, like `text` and `box`, work for any `m`, so they fit into any app.
+- `View` has a few instances:
   - `IsString`: with OverloadedStrings, `"hello"` is a view, so `vstack ["Hello", "World"]` just works
   - `Show`: views print already rendered in GHCi
   - `Functor`: `fmap ChildMsg` embeds a child component's view in a parent
@@ -64,7 +63,6 @@ putStrLn $ render $ box "Status" ["all good"]
 ## Of note...
 - With LLM's, boilerplate code that formats & "pretty-prints" is cheaper than ever...
 - Thus, more than ever, "string formatting code" is spawning, and polluting domain logic.
-- We have `printf` and [full-blown](https://hackage.haskell.org/package/brick) TUI libraries - but there's a gap in-between.
 - Ultimately, layoutz is just a tiny, declarative DSL to combat this.
 - On the side, layoutz also has an Elm-style runtime to bring these arbitrary Elements to life: much like a flipbook.
      - The runtime has some little niceties built-in like common cmd's for IO, timers, and a key input handler.
