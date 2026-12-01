@@ -45,6 +45,22 @@ All you need is one import:
 import Layoutz
 ```
 
+## Core concepts
+Everything you draw is a `View m`. `render` turns it into a `String`. If all you want is
+formatted output, that's the whole API:
+
+```haskell
+putStrLn $ render $ box "Status" ["all good"]
+```
+
+- **Your own elements are just functions.** Anything that returns a `View m` works like a built-in.
+- **`m` is the message a view sends** when it's [clicked](#mouse) or scrolled, so `button "+" Inc` is a
+  `View Msg`. Views with no handlers, like `text` and `box`, work for any `m`, so they fit into any app.
+- **`View` has a few instances:**
+  - `IsString`: with OverloadedStrings, `"hello"` is a view, so `vstack ["Hello", "World"]` just works
+  - `Show`: views print already rendered in GHCi
+  - `Functor`: `fmap ChildMsg` embeds a child component's view in a parent
+
 ## Of note...
 - With LLM's, boilerplate code that formats & "pretty-prints" is cheaper than ever...
 - Thus, more than ever, "string formatting code" is spawning, and polluting domain logic.
@@ -156,7 +172,6 @@ How it's measured and the full table are in [bench/](https://github.com/mattlian
 
 ## Reference
 
-- [Core concepts](#core-concepts)
 - [Borders](#borders)
 - [Elements](#elements)
   - [Layout](#layout)
@@ -179,19 +194,6 @@ How it's measured and the full table are in [bench/](https://github.com/mattlian
 - [Examples](#examples)
 
 
-
-## Core concepts
-- Everything is a `View m`, and `render` turns it into a `String`
-- Your own elements are just functions that return a `View m`
-- `m` is what a view sends when it's [clicked](#mouse)... `button "+" Inc` is a `View Msg`.
-- Plain views like `text` and `box` leave `m` open, so they fit anywhere
-
-### String literals
-With OverloadedStrings, a string literal is a view:
-```haskell
-vstack ["Hello", "World"]  -- Instead of vstack [text "Hello", text "World"]
-underline "Title"
-```
 
 ## Borders
 
@@ -260,9 +262,10 @@ vr & glyph "|" & size 5     -- custom char + height
 ```
 
 #### Sizing
-Views draw at their natural size. `fill` makes one take the room its parent offers: the leftover
-width of a `row`, the leftover height of a `vstack`, or the whole terminal at an app's root.
-Boxes and rules stretch to it.
+You usually want a sidebar that stays put and a main pane that takes the rest, even when the
+terminal is resized. This is why layoutz has `fill`. Views draw at their natural size, and `fill`
+makes one take the room its parent offers: the leftover width of a `row`, the leftover height of
+a `vstack`, or the whole terminal at an app's root.
 ```haskell
 renderIn 40 6 $
   row [ box "nav" ["home", "logs"] & fixedWidth 12
@@ -868,6 +871,10 @@ View, Cmd and Sub are all Functors, so you can embed a child component with `fma
 
 ### Mouse
 
+Mouse support usually means parsing escape codes and working out what's under the cursor. This is
+why layoutz has `onClick` and `onScroll`: put them on any view, and clicks come back as messages.
+Full-screen apps only.
+
 ```haskell
 {-# LANGUAGE OverloadedStrings #-}
 import Layoutz
@@ -893,14 +900,16 @@ button "label" msg                  -- clickable label
 clickAt (0, 1) (appView counter 0)  -- Just Dec, no terminal needed
 ```
 
-Clicks go to the innermost handler and bubble up. Full-screen apps only.
+Clicks go to the innermost handler and bubble up.
 
 <sub>[ClickDemo.hs](https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/ClickDemo.hs)</sub>
 
 ### Focus
 
-Tab and Shift-Tab cycle through the `focusable` views, and clicking one focuses it. The first one
-starts out focused.
+With more than one pane, you need to know which one the keys go to, and you don't want a
+`focused` field passed into every view. This is why layoutz has `focusable`: mark your views and
+the runtime tracks focus for you. Tab and Shift-Tab cycle through them, clicking one focuses it,
+and the first one starts out focused.
 
 ```haskell
 box "services" [list]
@@ -927,8 +936,10 @@ focusOrder view                      -- the Tab order
 
 ### Widgets
 
-A widget's state lives in your model. Its messages carry the new state, so `appUpdate` just stores
-it. Give widgets a height with `fill` or `fixedHeight`.
+Every TUI ends up needing a list you can arrow through or a log pane that scrolls. This is why
+layoutz has `selectList` and `viewport`. Their state lives in your model like everything else: a
+widget's messages carry its new state, so `appUpdate` just stores it. Give widgets a height with
+`fill` or `fixedHeight`.
 
 ```haskell
 data Msg = Moved (SelectList String) | Picked String | Scrolled Viewport
