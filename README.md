@@ -750,8 +750,8 @@ inspiration here.
 
 ## Interactive apps
 
-`LayoutzApp` is just [TEA](https://guide.elm-lang.org/architecture/) with a layoutz
-`View` as the view.
+`LayoutzApp` is just a lightweight [TEA](https://guide.elm-lang.org/architecture/) runtime
+with 5 green threads and a layoutz `View` as the view.
 
 ```haskell
 data LayoutzApp model msg = LayoutzApp
