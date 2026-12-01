@@ -865,6 +865,7 @@ cmdFire (writeFile "log.txt" "entry")  -- Fire and forget IO
 cmdTask (readFile "data.txt")          -- IO whose result comes back
 cmdAfterMs 500 msg                     -- Send a message after 500 ms
 cmd1 <> cmd2                           -- Combine (or mconcat)
+executeCmd cmd                         -- Run the effects now, get the messages (for tests)
 ```
 
 View, Cmd and Sub are all Functors, so you can embed a child component with `fmap ChildMsg`.
@@ -894,10 +895,11 @@ main = runApp counter
 ```
 
 ```haskell
-onClick msg                         -- left click
-onScroll (\notches -> ...)          -- wheel: +1 per notch down, -1 up
-button "label" msg                  -- clickable label
-clickAt (0, 1) (appView counter 0)  -- Just Dec, no terminal needed
+onClick msg                             -- left click
+onScroll (\notches -> ...)              -- wheel: +1 per notch down, -1 up
+button "label" msg                      -- clickable label
+clickAt (0, 1) (appView counter 0)      -- Just Dec, no terminal needed
+scrollAt 1 (0, 1) (appView counter 0)   -- Just Dec, one notch down
 ```
 
 Clicks go to the innermost handler and bubble up.
@@ -915,11 +917,16 @@ and the first one starts out focused.
 box "services" [list]
   & focusable "services"
   & focusStyle (fg ColorCyan . border BorderDouble)
+  & onKey (\k -> case k of
+      KeyEnter -> Just Restart
+      _        -> Nothing)
 ```
 
 `focusStyle` is only drawn while the view has focus, so there's no focus state to keep in your model.
 
-Keys go to the focused view's `onKey` first, then fall through to `subKeyPress`.
+`onKey` gives a view its own keys. Inside a `focusable` they only arrive while it has focus. Outside
+one, they arrive whenever nothing focused took the key. Return `Nothing` and the key falls through
+to `subKeyPress`.
 
 ```haskell
 cmdFocus "logs"                      -- move focus from appUpdate
@@ -1025,12 +1032,28 @@ loaderAscii
 loaderDots
 loaderLine
 loaderPipes
-LoaderStyle { .. } -- your own
+loaderStyles -- all of the above, as a list
 ```
 
 ```haskell
 _ <- loaderStyled loaderAscii "Reindexing" docIds reindex
-_ <- loaderStyled loaderPipes "Crawling" urls fetch
+_ <- loaderStreamStyled loaderPipes "Crawling" urls fetch
+```
+
+Or make your own. Start from a preset and change the fields you want:
+```haskell
+loaderAscii { lsFill = '#', lsHead = "", lsColor = ColorRed }
+
+data LoaderStyle = LoaderStyle
+  { lsFill    :: Char          -- filled cells
+  , lsEmpty   :: Char          -- empty cells
+  , lsOpen    :: Text          -- left cap, like "["
+  , lsClose   :: Text          -- right cap, like "]"
+  , lsHead    :: Text          -- tip of the fill, like ">"
+  , lsSmooth  :: Bool          -- partial cells at the edge, in eighths
+  , lsSpinner :: SpinnerStyle  -- used by loaderStreamStyled
+  , lsColor   :: Color
+  }
 ```
 
 Here they all are, plus a stream:
