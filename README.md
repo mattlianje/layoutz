@@ -46,13 +46,8 @@ import Layoutz
 ```
 
 ## Core concepts
-Everything you draw is a `View m`. `render` turns it into a `String`. If all you want is
-formatted output, that's the whole API:
-
-```haskell
-putStrLn $ render $ box "Status" ["all good"]
-```
-
+- Everything you draw is a `View m`
+   - `render` turns it into a String
 - Your own elements are just functions. Anything that returns a `View m` works like a built-in.
 - `m` is the message a view sends when it's [clicked](#mouse) or scrolled. Views with no handlers, like `text` and `box`, work for any `m`, so they fit into any app.
 - `View` has a few instances:
