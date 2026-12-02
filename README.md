@@ -698,7 +698,12 @@ quarters q1 q2 q3 =
 
 putStrLn $ render charts
 ```
+
 </details>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts-hs.png" width="700">
+</p>
 
 See also [Granite](https://github.com/mchav/granite) for terminal plots in Haskell - which was the
 inspiration here.
