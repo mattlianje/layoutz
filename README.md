@@ -70,8 +70,8 @@ data LayoutzApp model msg = LayoutzApp
   }
 ```
 Out of the box you get:
-- [Adaptive](#resizing) views, [viewports](#widgets) and [overlays](#overlays)
-- [Mouse](#mouse), [focus](#focus) and ready-made [widgets](#widgets)
+- Adaptive views, viewports and overlays
+- Mouse, focus and ready-made widgets
 - Commands, subscriptions, timers and key input
 
 <p align="center">
