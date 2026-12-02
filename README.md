@@ -847,6 +847,8 @@ clickAt (row, col) view     -- what a click would send, no tty
 scrollAt 1 (row, col) view  -- what a wheel notch would send
 ```
 
+This example shows you all you need to know about mouse handling (clicks, and scrolls):
+
 ```haskell
 import Layoutz
 
@@ -863,8 +865,7 @@ main = runApp $ sandbox (0 :: Int) step $ \n ->
     step Reset = const 0
 ```
 
-In the gif, teal is a click and pink is a wheel notch over the number. The last click lands on the
-number itself, which has no handler, so it bubbles up to the box's `onClick Reset`.
+In the gif, teal is a click and pink is a wheel notch over the number.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/mouse-mini.gif" width="300">
