@@ -759,7 +759,6 @@ This is why layoutz has `fill` and `sized` (see [Sizing](#sizing)). At an app's 
 takes the whole terminal, and `sized` views are rebuilt from the room they get on every resize.
 
 ```haskell
-{-# LANGUAGE OverloadedStrings #-}
 import Layoutz
 
 main :: IO ()
