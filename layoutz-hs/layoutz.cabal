@@ -1,20 +1,26 @@
 cabal-version: 3.0
 name:          layoutz
-version:       0.4.0.0
-synopsis:      Simple, beautiful CLI output
-description:   Zero-dep, compositional terminal output
+version:       1.0.0.0
+synopsis:      Terminal UIs, layouts and plots: Elm-style TUIs in pure Haskell
+description:
+    Build terminal UIs and nice CLI output from small compositional views
+    .
+    Zero-dep and a single module, so you can
+    also just drop Layoutz.hs into your project.
 homepage:      https://github.com/mattlianje/layoutz
 bug-reports:   https://github.com/mattlianje/layoutz/issues
 license:       Apache-2.0
 license-file:  LICENSE
 author:        Matthieu Court
 maintainer:    matthieu.court@protonmail.com
-copyright:     2025 Matthieu Court
-category:      Text
+copyright:     2025-2026 Matthieu Court
+category:      Terminal, TUI, User Interfaces, Text
 build-type:    Simple
 
 extra-source-files:
     README.md
+
+extra-doc-files:
     CHANGELOG.md
 
 source-repository head

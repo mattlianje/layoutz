@@ -1,8 +1,31 @@
 # Changelog
 
-All notable changes to layoutz-hs will be documented in this file.
+## [1.0.0.0] - 2026-12-02
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+layoutz 1.0. The runtime has been rewritten.
+
+Apps now get mouse clicks and scrolling,
+keyboard focus, text inputs and select lists, overlays for popups, scrollable viewports,
+and layouts that adapt to the terminal size and redraw when you resize it.
+
+Views can be tested without a terminal: render them at a given size, or simulate clicks and keypresses.
+
+From here on the API will be more stable, and breaking changes will be rare. This release does break
+the 0.4 API, though. In short:
+
+    -- 0.4                                  -- 1.0
+    L                                       View msg
+    layout [..]                             vstack [..]
+    tightRow [..]                           row [..] & gap 0
+    withColor ColorRed (box "Hi" xs)        box "Hi" xs & fg ColorRed
+    withBorder BorderRound x                x & border BorderRound
+    runAppWith opts app                     run opts app      -- returns the final model
+    CmdExit / subBatch [..]                 cmdQuit / (<>)
+    styleDots                               loaderDots
+    renderText x                            T.pack (render x)
+
+Also fixes the plotStackedBar legend colours (#51). Text is used internally now, but
+the public API still takes String. Adds a dependency on unix (not on Windows).
 
 ## [0.4.0.0] - 2026-07-12
 
