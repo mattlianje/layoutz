@@ -1,6 +1,5 @@
 .PHONY: build test bench repl clean bundle raymarcher publish-site demos demo shots
 
-VERSION := 0.3.3.0
 BUNDLE_DIR := bundles
 
 build:
