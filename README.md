@@ -1039,7 +1039,7 @@ main = do
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/ask-mini.gif" width="650">
 </p>
 
-```haskell
+```
 askInput      prompt placeholder initial       -- IO (Maybe String)
 askConfirm    question default yes no          -- IO Bool
 askChoose     prompt items render              -- IO (Maybe a)
