@@ -70,9 +70,12 @@ data LayoutzApp model msg = LayoutzApp
   }
 ```
 Out of the box you get:
+- [Adaptive](#resizing) views that reflow when the terminal resizes
+- Scrollable [viewports](#widgets), select lists, inputs and buttons
+- [Overlays](#overlays) for popups and modals
+- Keyboard [focus](#focus), and any element can be made [clickable](#mouse)
 - Commands and subscriptions for common IO tasks
 - Timers, delayed messages and key input
-- Support for making any element [clickable](#mouse)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
