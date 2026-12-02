@@ -47,16 +47,16 @@ import Layoutz
 
 ## Core concepts
 - Everything you draw is a `View m`, `render` gives you back an ANSI String.
-- Make custom element that composes with the built-ins by writing any function that returns a `View`.
+- Make a custom element that composes with the built-ins by writing any function that returns a `View`.
 - `m` is the message a view sends when it's [clicked](#mouse) or scrolled.
-- `View`s are functors so `fmap ChildMsg` embeds a child views in its component tree parent.
+- `View`s are functors, so `fmap ChildMsg` embeds a child view in its parent.
 
 ## Of note...
-- With LLM's, boilerplate code that formats & "pretty-prints" is cheaper than ever...
+- With LLMs, boilerplate code that formats & "pretty-prints" is cheaper than ever...
 - Thus, more than ever, "string formatting code" is spawning, and polluting domain logic.
 - Ultimately, layoutz is just a tiny, declarative DSL to combat this.
 - On the side, layoutz also has an Elm-style runtime to bring these arbitrary Elements to life: much like a flipbook.
-     - The runtime has some little niceties built-in like common cmd's for IO, timers, and a key input handler.
+     - The runtime has some little niceties built-in like common cmds for IO, timers, and a key input handler.
 - But at the end of the day, you can use layoutz merely to structure Strings (without any of the TUI stuff).
 
 ## Build TUIs
@@ -154,6 +154,7 @@ Layoutz is fast (5X faster than Go's Bubbletea) and nimble, with a low memory fo
 - [Charts & plots](#charts--plots)
 - [Interactive apps](#interactive-apps)
   - [Options](#options)
+  - [Resizing](#resizing)
   - [Keys](#keys)
   - [Subscriptions](#subscriptions)
   - [Commands](#commands)
@@ -162,7 +163,6 @@ Layoutz is fast (5X faster than Go's Bubbletea) and nimble, with a low memory fo
   - [Widgets](#widgets)
 - [Prompts](#prompts)
 - [Progress bars](#progress-bars)
-- [Examples](#examples)
 
 
 
@@ -233,12 +233,9 @@ vr & glyph "|" & size 5     -- custom char + height
 ```
 
 #### Sizing
-You often want components that stay put in your terminal at rest and occupy the canvas, but
-stretch and contract when the terminal is resized.
-
-This is why layoutz has `fill`. Views draw at their natural size, and `fill` makes one take the
-room its parent offers: the leftover width of a `row`, the leftover height of a `vstack`, or the
-whole terminal at an app's root.
+Views draw at their natural size. `fill` makes one take the room its parent offers: the leftover
+width of a `row`, the leftover height of a `vstack`, or the whole terminal at an app's root (see
+[Resizing](#resizing)).
 
 ```
 fill view              -- take the room the parent offers
@@ -249,35 +246,6 @@ renderIn 80 24 view    -- render with 80x24 of room, like an app's root
 width view             -- natural size in cells
 height view
 ```
-
-```haskell
-{-# LANGUAGE OverloadedStrings #-}
-import Layoutz
-
-main :: IO ()
-main = runApp $ sandbox () (\_ m -> m) $ \_ ->
-  row
-    [ box "nav" ["home", "logs", "plots"] & fixedWidth 12
-    , box "wave" [sized wave & fill] & fill
-    ] & fill
-  where
-    wave w h = plotLine (w - 6) (h - 4) [Series points "sin" ColorCyan]
-      where points = [(x, sin x) | x <- [0, 0.05 .. fromIntegral w / 3]]
-```
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/sizing-mini.gif" width="600">
-  <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/SizingMini.hs">SizingMini.hs</a></sub>
-</p>
-
-And here is the slightly more advanced focus demo:
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-resize.gif" width="600">
-  <br>
-  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/FocusDemo.hs">FocusDemo.hs</a></sub>
-</p>
 
 #### Overlays
 `overlay base top` draws `top` centred over `base`, for popups and dialogs. Where it covers the
@@ -786,6 +754,35 @@ data Options = Options
   }
 ```
 
+### Resizing
+
+You often want views that keep their size at rest, but grow and shrink when the terminal
+resizes.
+
+This is why layoutz has `fill` and `sized` (see [Sizing](#sizing)). At an app's root, `fill`
+takes the whole terminal, and `sized` views are rebuilt from the room they get on every resize.
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+import Layoutz
+
+main :: IO ()
+main = runApp $ sandbox () (\_ m -> m) $ \_ ->
+  row
+    [ box "nav" ["home", "logs", "plots"] & fixedWidth 12
+    , box "wave" [sized wave & fill] & fill
+    ] & fill
+  where
+    wave w h = plotLine (w - 6) (h - 4) [Series points "sin" ColorCyan]
+      where points = [(x, sin x) | x <- [0, 0.05 .. fromIntegral w / 3]]
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/sizing-mini.gif" width="600">
+  <br>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/SizingMini.hs">SizingMini.hs</a></sub>
+</p>
+
 ### Keys
 
 ```haskell
@@ -937,6 +934,14 @@ main = runApp LayoutzApp
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-mini.gif" width="480">
   <br>
   <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/FocusMini.hs">FocusMini.hs</a></sub>
+</p>
+
+And a slightly more advanced focus demo, with resizing:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-resize.gif" width="600">
+  <br>
+  <sub><a href="https://github.com/mattlianje/layoutz/blob/master/layoutz-hs/examples/FocusDemo.hs">FocusDemo.hs</a></sub>
 </p>
 
 ### Widgets
