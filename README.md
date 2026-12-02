@@ -702,7 +702,7 @@ putStrLn $ render charts
 </details>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts-all.png" width="700">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/pix/layoutz-charts-hs.png" width="700">
   <br>
   <sub><a href="https://github.com/mattlianje/layoutz/blob/master/demos/shots/AllCharts.hs">AllCharts.hs</a></sub>
 </p>
