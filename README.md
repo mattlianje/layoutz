@@ -1131,5 +1131,9 @@ make bench     # layoutz vs Bubble Tea, Brick and ratatui
 
 Fork, make your change, `make test`, open a PR. Keep it to GHC's boot packages.
 
+## In Action!
+Some cool things people build with layoutz:
+- [emdash/layoutz-cli](https://github.com/emdash/layoutz-cli) Command-line wrapper around: layoutz so that it can be used from scripts. Like dialog and whiptail but prettier. Like fzf but more flexible
+
 ## Inspiration
 - Original Scala [layoutz](https://github.com/mattlianje/layoutz/tree/master/layoutz-scala)
