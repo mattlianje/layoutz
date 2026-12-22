@@ -685,8 +685,8 @@ println(charts.render)
 
 ## Interactive apps
 
-`LayoutzApp` follows the [Elm Architecture](https://guide.elm-lang.org/architecture/): your state is a value,
-`update` turns messages into new state, and `view` draws it.
+**layoutz** via `LayoutzApp` offers a little and powerful [Elm](https://guide.elm-lang.org/architecture/) runtime
+that spawns a few threads to let you bring anything to life in your terminal
 
 > [!NOTE]
 > `LayoutzApp` is JVM and Native only for now
@@ -709,12 +709,13 @@ def update(msg: Msg, state: State) = msg match {
 ```
 
 [TileApp.scala](examples/TileApp.scala) puts most of what follows in one app: a tiling workspace of agent chats with
-animated splits, focus, a Ctrl-P fuzzy finder in a popup, and real shell commands. Run it with `make run-TileApp`.
+animated splits, focus, a Ctrl-P fuzzy finder in a popup, and real shell commands...
 
 ### Options
-Updates run one at a time. The screen is redrawn after them, at most once per `renderIntervalMs`, and only the cells
-that changed are written, all in one go, so nothing flickers. Full-screen apps use the terminal's alternate screen, so
-your shell and its scrollback come back untouched when the app quits. Tune it when you call `run`:
+These are the knobs you can turn on the runtime.
+
+Full-screen apps use the terminal's alternate screen, so
+your shell and its scrollback come back untouched when the app quits.
 
 ```scala
 app.run(
