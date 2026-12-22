@@ -1,7 +1,7 @@
 package build
 import mill._, scalalib._, scalanativelib._, scalajslib._, publish._
 
-val scalaVersions      = Seq("2.12.18", "2.13.11", "3.3.7")
+val scalaVersions      = Seq("2.13.11", "3.3.7")
 val scalaNativeVersion = "0.5.9"
 val scalaJSVersion     = "1.20.2"
 
@@ -38,7 +38,7 @@ object layoutz extends Module {
 
   object jvm      extends Cross[JvmModule](scalaVersions)
   trait JvmModule extends LayoutzSourceModule with LayoutzPublishModule {
-    def platformDirs = Seq("jvm-native")
+    def platformDirs = Seq("jvm-native", "jvm")
     object test extends ScalaTests with TestModule.Munit {
       def mvnDeps          = Seq(mvn"org.scalameta::munit:1.1.1")
       override def sources = JvmModule.this.testSources
@@ -57,7 +57,7 @@ object layoutz extends Module {
 
   object native      extends Cross[NativeModule](scalaVersions)
   trait NativeModule extends LayoutzSourceModule with ScalaNativeModule with LayoutzPublishModule {
-    def platformDirs       = Seq("jvm-native")
+    def platformDirs       = Seq("jvm-native", "native")
     def scalaNativeVersion = build.scalaNativeVersion
     object test extends ScalaNativeTests with TestModule.Munit {
       def mvnDeps          = Seq(mvn"org.scalameta::munit::1.1.1")
@@ -81,4 +81,38 @@ trait ExampleModule extends ScalaModule with Cross.Module[String] {
   def moduleDeps   = Seq(layoutz.jvm(examplesScalaVersion))
   override def sources =
     Task.Sources(moduleDir / s"$crossValue.scala")
+}
+
+/* `make bench`, see bench/README.md */
+object bench extends Module {
+
+  object dashboard extends Module {
+    object jvm extends ScalaModule {
+      def scalaVersion     = examplesScalaVersion
+      def moduleDeps       = Seq(layoutz.jvm(examplesScalaVersion))
+      def mainClass        = Some("layoutz.bench.Dashboard")
+      override def sources = Task.Sources(moduleDir / os.up)
+    }
+    object native extends ScalaNativeModule {
+      def scalaVersion       = examplesScalaVersion
+      def scalaNativeVersion = build.scalaNativeVersion
+      def moduleDeps         = Seq(layoutz.native(examplesScalaVersion))
+      def releaseMode        = scalanativelib.api.ReleaseMode.ReleaseFast
+      def mainClass          = Some("layoutz.bench.Dashboard")
+      override def sources   = Task.Sources(moduleDir / os.up)
+    }
+  }
+
+  object jline extends JavaModule {
+    def mvnDeps          = Seq(mvn"org.jline:jline:3.30.6")
+    def javacOptions     = Seq("--release", "17")
+    def mainClass        = Some("Dashboard")
+    override def sources = Task.Sources(moduleDir)
+  }
+
+  object harness extends ScalaModule {
+    def scalaVersion     = examplesScalaVersion
+    def moduleDeps       = Seq(layoutz.jvm(examplesScalaVersion))
+    override def sources = Task.Sources(moduleDir)
+  }
 }

@@ -1,6 +1,7 @@
 package object layoutz {
 
   import scala.language.implicitConversions
+  import scala.annotation.unchecked.uncheckedVariance
 
   type Width = Int
   type Height = Int
@@ -15,39 +16,34 @@ package object layoutz {
     val TREE_CONNECTOR_SPACING = 3
     val DEFAULT_RULE_WIDTH = 50
 
-    /* Chart constants */
     val DEFAULT_CHART_WIDTH = 40
     val CHART_LABEL_MAX_WIDTH = 15
     val CHART_LABEL_SPACING = 15
 
-    /* Box constants */
-    val BOX_INNER_PADDING = 4 /* Total padding inside boxes (2 on each side) */
-    val BOX_BORDER_WIDTH = 2 /* Width taken by left+right borders */
+    val BOX_INNER_PADDING = 4 /* 2 a side */
+    val BOX_BORDER_WIDTH = 2 /* left and right */
+    val BOX_BORDER_HEIGHT = 2 /* top and bottom */
 
-    /* Terminal/Input constants */
     val PRINTABLE_ASCII_START = 32
     val PRINTABLE_ASCII_END = 126
     val CTRL_CHAR_OFFSET = 64
   }
 
   private object Glyphs {
-    /* Box drawing */
     val TOP_LEFT = "┌"; val TOP_RIGHT = "┐"; val BOTTOM_LEFT = "└";
     val BOTTOM_RIGHT = "┘"
     val HORIZONTAL = "─"; val VERTICAL = "│"; val CROSS = "┼"
     val TEE_DOWN = "┬"; val TEE_UP = "┴"; val TEE_RIGHT = "├";
     val TEE_LEFT = "┤"
 
-    /* Content */
     val BULLET = "•"; val SPACE = " "; val BAR_FILLED = "█"; val BAR_EMPTY = "─"
     val BULLET_STYLES = Array("•", "◦", "▪")
 
-    /* Tree */
     val TREE_BRANCH = "├──"; val TREE_LAST_BRANCH = "└──";
     val TREE_VERTICAL = "│"
     val TREE_INDENT = " " * Dimensions.TREE_INDENTATION
 
-    /* Vertical block 1/8 to 8/8 */
+    /* a space, then 1/8 to 8/8 of a cell from the bottom */
     val BLOCK_CHARS = Array(' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█')
 
     /*
@@ -88,6 +84,21 @@ package object layoutz {
 
     def sgr(code: String): String = CSI + code + "m"
 
+    /* Button press/release reports (1000) in SGR encoding (1006) */
+    val MOUSE_ON: String = CSI + "?1000h" + CSI + "?1006h"
+    val MOUSE_OFF: String = CSI + "?1006l" + CSI + "?1000l"
+
+    /* Full-screen apps draw on the alternate screen, leaving the shell's screen and scrollback */
+    val ALT_SCREEN_ON: String = CSI + "?1049h"
+    val ALT_SCREEN_OFF: String = CSI + "?1049l"
+
+    /* Synchronized output: the terminal shows a frame only once all of it has arrived */
+    val SYNC_BEGIN: String = CSI + "?2026h"
+    val SYNC_END: String = CSI + "?2026l"
+
+    /* Ask for the screen size: park the cursor far past the corner and have it reported */
+    val SIZE_PROBE: String = ESC + "7" + CSI + "999;999H" + CSI + "6n" + ESC + "8"
+
     val RESET = sgr("0")
 
     def wrap(code: String, content: String): String = sgr(code) + content + RESET
@@ -99,14 +110,27 @@ package object layoutz {
     val CLEAR_TO_EOL = CSI + "K"
 
     def setTitle(t: String): String = OSC + "2;" + t + BEL
+
+    /* A CSI ends at its final byte, an OSC, APC or DCS at its BEL or ST, anything else after one
+     * character */
+    def escapeEnd(s: String, i: Int): Int = {
+      def stringEnd(j: Int) = s.startsWith(BEL, j) || s.startsWith(ST, j)
+      s.charAt(i + 1) match {
+        case '[' =>
+          var j = i + 2
+          while (j < s.length && (s.charAt(j) < '@' || s.charAt(j) > '~')) j += 1
+          math.min(s.length, j + 1)
+        case ']' | '_' | 'P' =>
+          var j = i + 2
+          while (j < s.length && !stringEnd(j)) j += 1
+          if (j >= s.length) s.length else if (s.startsWith(BEL, j)) j + 1 else j + 2
+        case _ => i + 2
+      }
+    }
   }
 
-  private object Unicode {
-    val ANSI_ESCAPE_REGEX = s"${Ansi.ESC}\\[[0-9;]*m".r
-
-    val APC_GRAPHICS_REGEX = s"(?s)${Ansi.ESC}_G.*?${Ansi.ESC}\\\\".r
-
-    val KITTY_PLACEHOLDER = 0x10eeee
+  private[layoutz] object Unicode {
+    final val KITTY_PLACEHOLDER = 0x10eeee
 
     val ROW_COLUMN_DIACRITICS: Array[Int] = Array(
       0x0305, 0x030d, 0x030e, 0x0310, 0x0312, 0x033d, 0x033e, 0x033f, 0x0346,
@@ -145,11 +169,14 @@ package object layoutz {
       0x1d243, 0x1d244
     )
 
-    /* O(1) zero-width membership test for the diacritics above. */
-    val ROW_COLUMN_DIACRITICS_SET: Set[Int] = ROW_COLUMN_DIACRITICS.toSet
+    /* A bit set, not a Set[Int]: no boxing on a lookup made for every wide-ish character */
+    val ZERO_WIDTH: java.util.BitSet = {
+      val bits = new java.util.BitSet
+      ROW_COLUMN_DIACRITICS.foreach(bits.set)
+      bits
+    }
 
-    /* Character width ranges for terminal display */
-    val ASCII_FAST_PATH_END = 0x0300
+    final val ASCII_FAST_PATH_END = 0x0300
     val COMBINING_DIACRITICAL = (0x0300, 0x0370)
     val HANGUL_JAMO = (0x1100, 0x1200)
     val CJK_MAIN = (0x2e80, 0x9fff)
@@ -159,23 +186,130 @@ package object layoutz {
     val CJK_COMPAT_FORMS = (0xfe30, 0xfe70)
     val FULLWIDTH_FORMS = (0xff00, 0xff61)
     val FULLWIDTH_SYMBOLS = (0xffe0, 0xffe7)
-    val EMOJI_START = 0x1f000
+    final val EMOJI_START = 0x1f000
     val SUPPLEMENTARY_IDEOGRAPHS = (0x20000, 0x2ffff)
     val TERTIARY_IDEOGRAPHS = (0x30000, 0x3ffff)
   }
 
-  /* Core layout element */
-  trait Element {
-    def render: String
-
-    final def width: Width = {
-      val rendered = render
-      if (rendered.isEmpty) 0
-      else {
-        val lines = rendered.split('\n')
-        if (lines.isEmpty) 0 else lines.map(realLength).max
-      }
+  private[layoutz] def textWidth(text: String): Int = {
+    var widest = 0
+    var start = 0
+    while (start < text.length) {
+      val nl = text.indexOf('\n', start)
+      val end = if (nl < 0) text.length else nl
+      widest = math.max(widest, realLength(text, start, end))
+      start = end + 1
     }
+    widest
+  }
+
+  /* String.split('\n') and split("\n", -1) without a regex, which Scala Native runs them through
+   * at some 30x the cost */
+  private[layoutz] implicit class Lines(private val text: String) extends AnyVal {
+    def splitLines: Array[String] = {
+      if (text.indexOf('\n') < 0) return Array(text)
+      val all = allLines
+      var n = all.length
+      while (n > 1 && all(n - 1).isEmpty) n -= 1
+      if (n == 1 && all(0).isEmpty && text.nonEmpty) Array.empty
+      else if (n == all.length) all
+      else java.util.Arrays.copyOf(all, n)
+    }
+
+    def allLines: Array[String] = {
+      val out = new java.util.ArrayList[String]
+      var start = 0
+      var nl = text.indexOf('\n')
+      while (nl >= 0) {
+        out.add(text.substring(start, nl))
+        start = nl + 1
+        nl = text.indexOf('\n', start)
+      }
+      out.add(text.substring(start))
+      out.toArray(new Array[String](out.size))
+    }
+  }
+
+  private def moveHits[M](
+      hits: List[(Rect, Handlers[M])],
+      dy: Int,
+      dx: Int
+  ): List[(Rect, Handlers[M])] =
+    if (dy == 0 && dx == 0) hits else hits.map { case (r, h) => (r.moved(dy, dx), h) }
+
+  /* For parents that don't put every line of a child in the same column */
+  private def moveHitsByLine[M](
+      hits: List[(Rect, Handlers[M])],
+      dy: Int,
+      dx: Int => Int
+  ): List[(Rect, Handlers[M])] =
+    hits.map { case (r, h) => (r.moved(dy, dx(r.top)), h) }
+
+  def sized[M](build: (Int, Int) => View[M]): Sized[M] = Sized(build)
+
+  /* As tall as its room: give it one with .fill or .fixedHeight */
+  def viewport[A](at: Viewport, moved: Viewport => A): ViewportOf[A] = new ViewportOf(at, moved)
+
+  /* A cursor that keys, clicks and the wheel move, sending `moved`; Enter sends `picked` */
+  def selectList[A, B](
+      list: SelectList[A],
+      moved: SelectList[A] => B,
+      picked: A => B
+  ): SelectListOf[A, B] = new SelectListOf(list, moved, picked)
+
+  type Element = View[Nothing]
+
+  trait View[+M] {
+    def render: String
+    def draw(room: Room): Drawn[M] = Drawn(render)
+    final def draw: Drawn[M] = draw(Room.Natural)
+    final def renderIn(width: Int, height: Int): String = draw(Room(width, height)).text
+
+    final def fill: Fill[M] = Fill(this, across = true, down = true)
+    final def fillWidth: Fill[M] = Fill(this, across = true, down = false)
+    final def fillHeight: Fill[M] = Fill(this, across = false, down = true)
+    final def fixedWidth(width: Int): Fixed[M] = this match {
+      case f: Fixed[M @unchecked] => f.copy(columns = Some(width))
+      case other                  => Fixed(other, Some(width), None)
+    }
+    final def fixedHeight(height: Int): Fixed[M] = this match {
+      case f: Fixed[M @unchecked] => f.copy(rows = Some(height))
+      case other                  => Fixed(other, None, Some(height))
+    }
+
+    final def onClick[N >: M](msg: N): View[N] = attach(Handlers(click = Some(msg)))
+    final def onScroll[N >: M](f: Int => N): View[N] = attach(Handlers(scroll = Some(f)))
+    /* Inside a focusable, only while it has focus */
+    final def onKey[N >: M](f: PartialFunction[Key, N]): View[N] =
+      attach(Handlers(key = Some(f.lift)))
+
+    /* Tab and Shift-Tab move focus in screen order, a click focuses, the first starts focused */
+    final def focusable(name: String): View[M] = around(Focusable(name, _))
+    /* Not generic in N >: M, or 2.13 can't type `_.border(...)`. Final, and its result is only
+     * ever seen as this view's own type, so the unchecked variance can't leak */
+    final def focusStyle(f: View[M @uncheckedVariance] => View[M @uncheckedVariance]): View[M] =
+      around[M](WhenFocused(f, _))
+    /* Not `map`: with String => Text in scope, that would shadow "text".map */
+    final def mapMsg[N](f: M => N): View[N] = MapMsg(f, this)
+
+    final def clickAt(row: Int, col: Int): Option[M] = draw.clickAt(row, col)
+    final def scrollAt(delta: Int, row: Int, col: Int): Option[M] = draw.scrollAt(delta, row, col)
+    final def pressKey(key: Key): Option[M] = draw.keyPress(key)
+    final def pressKey(key: Key, focus: String): Option[M] =
+      draw(Room(focus = Some(focus))).keyPress(key, Some(focus))
+    final def focusOrder: List[String] = draw.focusOrder
+
+    private[layoutz] def withBorder(border: Border): View[M] = this
+
+    private def attach[N >: M](h: Handlers[N]): View[N] = around[N](OnEvent(h, _))
+
+    /* keep AutoCentered outermost so the enclosing layout still sees and centres it */
+    private def around[N >: M](wrap: View[N] => View[N]): View[N] = this match {
+      case a: AutoCentered[M @unchecked] => AutoCentered(wrap(a.element))
+      case other                         => wrap(other)
+    }
+
+    final def width: Width = textWidth(render)
 
     final def height: Height = {
       val rendered = render
@@ -183,37 +317,47 @@ package object layoutz {
       else rendered.count(_ == '\n') + 1
     }
 
-    final def center(width: Int): Centered = Centered(this, width)
-    final def center(): AutoCentered = AutoCentered(this)
-    final def leftAlign(width: Int): LeftAligned = LeftAligned(this, width)
-    final def rightAlign(width: Int): RightAligned = RightAligned(this, width)
-    final def pad(padding: Int): Padded = Padded(this, padding)
-    final def wrap(width: Int): Wrapped = Wrapped(this, width)
-    final def truncate(maxWidth: Int, ellipsis: String = "..."): Truncated =
+    final def center(width: Int): Centered[M] = Centered(this, width)
+    final def center(): AutoCentered[M] = AutoCentered(this)
+    final def leftAlign(width: Int): LeftAligned[M] = LeftAligned(this, width)
+    final def rightAlign(width: Int): RightAligned[M] = RightAligned(this, width)
+    final def pad(padding: Int): Padded[M] = Padded(this, padding)
+    final def wrap(width: Int): Wrapped[M] = Wrapped(this, width)
+    final def truncate(maxWidth: Int, ellipsis: String = "..."): Truncated[M] =
       Truncated(this, maxWidth, ellipsis)
-    final def underline(char: Element = Text("─"), color: Color = Color.NoColor): Underline =
+    final def underline(char: Element = Text("─"), color: Color = Color.NoColor): Underline[M] =
       Underline(this, char.render, if (color == Color.NoColor) None else Some(color))
     @deprecated("Use underline(char, color) instead", "0.6.0")
-    final def underlineColored(char: Element, color: Color): Underline =
+    final def underlineColored(char: Element, color: Color): Underline[M] =
       underline(char, color)
-    final def justify(width: Int): Justified = Justified(this, width)
-    final def justifyAll(width: Int): Justified = Justified(this, width, justifyLastLine = true)
-    final def margin(prefix: Element): Margin = Margin(prefix.render, Seq(this), None)
-    final def marginColored(prefix: Element, color: Color): Margin =
+    final def justify(width: Int): Justified[M] = Justified(this, width)
+    final def justifyAll(width: Int): Justified[M] = Justified(this, width, justifyLastLine = true)
+    final def margin(prefix: Element): Margin[M] = Margin(prefix.render, Seq(this), None)
+    final def marginColored(prefix: Element, color: Color): Margin[M] =
       Margin(prefix.render, Seq(this), Some(color))
-    final def color(c: Color): Colored = Colored(c, this)
-    final def style(s: Style): Styled = Styled(s, this)
-    final def colorBg(c: Color): BgColored = BgColored(c, this)
+    final def color(c: Color): Colored[M] = Colored(c, this)
+    final def style(s: Style): Styled[M] = Styled(s, this)
+    final def colorBg(c: Color): BgColored[M] = BgColored(c, this)
     final def putStrLn: Unit = println(render)
 
   }
 
-  private def stripAnsiCodes(text: String): String = {
-    val noGraphics =
-      if (text.indexOf('_') < 0) text // fast path: no APC graphics escape present
-      else Unicode.APC_GRAPHICS_REGEX.replaceAllIn(text, "")
-    Unicode.ANSI_ESCAPE_REGEX.replaceAllIn(noGraphics, "")
+  abstract class Container[+M] extends View[M] {
+    override def draw(room: Room): Drawn[M]
+    final def render: String = draw.text
   }
+
+  /* Skips escapes the way Screen.parse does, so measured and drawn widths agree */
+  private def stripAnsiCodes(text: String): String =
+    if (text.indexOf(Ansi.ESC) < 0) text
+    else {
+      val sb = new java.lang.StringBuilder(text.length)
+      var i = 0
+      while (i < text.length)
+        if (text.charAt(i) == '\u001b' && i + 1 < text.length) i = Ansi.escapeEnd(text, i)
+        else { sb.append(text.charAt(i)); i += 1 }
+      sb.toString
+    }
 
   /** Terminal cell width of a single Unicode code point: 0 for combining marks, 2 for wide (CJK /
     * fullwidth / emoji), 1 otherwise.
@@ -222,11 +366,13 @@ package object layoutz {
     * mathematical alphanumerics and musical symbols in U+10000..U+1EFFF.. correctly measure 1,
     * rather than 2 as they did when each surrogate half was counted on its own.
     */
-  private def codePointWidth(cp: Int): Int = {
+  private[layoutz] def codePointWidth(cp: Int): Int = {
     import Unicode._
     if (cp < ASCII_FAST_PATH_END) 1
     else if (cp == KITTY_PLACEHOLDER) 1
-    else if (ROW_COLUMN_DIACRITICS_SET.contains(cp)) 0
+    /* box drawing, blocks, braille, arrows: most of what a TUI draws past ASCII */
+    else if (cp >= 0x2100 && cp < 0x2cef) 1
+    else if (ZERO_WIDTH.get(cp)) 0
     else if (cp >= COMBINING_DIACRITICAL._1 && cp < COMBINING_DIACRITICAL._2) 0
     else if (cp >= HANGUL_JAMO._1 && cp < HANGUL_JAMO._2) 2
     else if (cp >= CJK_MAIN._1 && cp < CJK_MAIN._2) 2
@@ -248,53 +394,55 @@ package object layoutz {
     * surrogate pairs) are measured exactly once via [[codePointWidth]] instead of having each
     * surrogate counted separately.
     */
-  def realLength(text: String): Int = {
-    val stripped = stripAnsiCodes(text)
-    val len = stripped.length
-    var i = 0
+  def realLength(text: String): Int = realLength(text, 0, text.length)
+
+  /* Of text(from until to), skipping escapes the way Screen.parse does */
+  private[layoutz] def realLength(text: String, from: Int, to: Int): Int = {
+    var i = from
     var total = 0
-    while (i < len) {
-      val cp = stripped.codePointAt(i)
-      total += codePointWidth(cp)
-      i += (if (cp >= 0x10000) 2 else 1)
+    while (i < to) {
+      val c = text.charAt(i)
+      if (c < Unicode.ASCII_FAST_PATH_END && c != '\u001b') { total += 1; i += 1 }
+      else if (c == '\u001b' && i + 1 < to) i = Ansi.escapeEnd(text, i)
+      else {
+        val cp = text.codePointAt(i)
+        total += codePointWidth(cp)
+        i += Character.charCount(cp)
+      }
     }
     total
   }
 
   /** Flatten multiline elements to single line for components that need single-line content
     */
-  private def flattenToSingleLine(element: Element): String =
-    element.render.split('\n').mkString(" ")
+  private def flattenToSingleLine(element: Element): String = {
+    val r = element.render
+    if (r.indexOf('\n') < 0) r else r.splitLines.mkString(" ")
+  }
 
-  /* ANSI color support with 16 standard terminal colors */
   sealed trait Color {
     def code: String
 
-    /* Derive background ANSI code from foreground code */
+    /* The foreground code's background twin: 3x to 4x, 9x to 10x, 38;… to 48;… */
     def bgCode: String = code match {
       case ""                       => ""
       case c if c.startsWith("38;") => "48" + c.drop(2)
       case c                        => (c.toInt + 10).toString
     }
 
-    /* Apply this color to an element */
-    def apply(element: Element): Colored = Colored(this, element)
+    def apply[M](element: View[M]): Colored[M] = Colored(this, element)
 
-    /* Apply this color to a string (auto-converts to Text) */
-    def apply(text: String): Colored = Colored(this, Text(text))
+    def apply(text: String): Colored[Nothing] = Colored(this, Text(text))
 
-    /* Apply this color as background to an element */
-    def bg(element: Element): BgColored = BgColored(this, element)
+    def bg[M](element: View[M]): BgColored[M] = BgColored(this, element)
 
-    /* Apply this color as background to a string (auto-converts to Text) */
-    def bg(text: String): BgColored = BgColored(this, Text(text))
+    def bg(text: String): BgColored[Nothing] = BgColored(this, Text(text))
   }
 
   object Color {
-    /* No-op color (for conditional formatting) */
+    /* Sets nothing: for the other branch of a conditional */
     case object NoColor extends Color { val code = "" }
 
-    /* Standard colors */
     case object Black extends Color { val code = "30" }
     case object Red extends Color { val code = "31" }
     case object Green extends Color { val code = "32" }
@@ -304,7 +452,6 @@ package object layoutz {
     case object Cyan extends Color { val code = "36" }
     case object White extends Color { val code = "37" }
 
-    /* Bright variants */
     case object BrightBlack extends Color { val code = "90" }
     case object BrightRed extends Color { val code = "91" }
     case object BrightGreen extends Color { val code = "92" }
@@ -314,33 +461,29 @@ package object layoutz {
     case object BrightCyan extends Color { val code = "96" }
     case object BrightWhite extends Color { val code = "97" }
 
-    /* 256-color palette (0-255) */
+    /* The 256-colour palette, 0 to 255 */
     final case class Full(colorCode: Int) extends Color {
       val code = s"38;5;$colorCode"
     }
 
-    /* 24-bit true color (RGB) */
+    /* 24-bit */
     final case class True(r: Int, g: Int, b: Int) extends Color {
       val code = s"38;2;$r;$g;$b"
     }
 
   }
 
-  /* ANSI text styles (bold, italic, etc.) */
   sealed trait Style {
     def code: String
 
-    /* Combine with another style */
     def ++(other: Style): CombinedStyle = CombinedStyle(this, other)
   }
 
-  /* Combined style that applies multiple styles */
   final case class CombinedStyle(first: Style, second: Style) extends Style {
-    def code: String = first.code // Not used directly, but kept for interface
+    def code: String = first.code /* only the first: Styled joins them all through flatten */
 
     override def ++(other: Style): CombinedStyle = CombinedStyle(this, other)
 
-    /* Flatten all styles in this combined style */
     def flatten: List[Style] = {
       val firstStyles = first match {
         case c: CombinedStyle => c.flatten
@@ -356,7 +499,7 @@ package object layoutz {
   }
 
   object Style {
-    /* No-op style (for conditional formatting) */
+    /* Sets nothing: for the other branch of a conditional */
     case object NoStyle extends Style { val code = "" }
 
     case object Bold extends Style { val code = "1" }
@@ -369,78 +512,105 @@ package object layoutz {
     case object Strikethrough extends Style { val code = "9" }
   }
 
-  /* Wrap text with ANSI color codes */
   private def wrapAnsi(color: Color, content: String): String =
     if (color.code.isEmpty) content
     else Ansi.wrap(color.code, content)
 
-  /* Wrap text with ANSI background color codes */
   private def wrapBgAnsi(color: Color, content: String): String =
     if (color.bgCode.isEmpty) content
     else Ansi.wrap(color.bgCode, content)
 
-  /* Wrap text with ANSI style codes */
   private def wrapStyle(style: Style, content: String): String =
     if (style.code.isEmpty) content
     else Ansi.wrap(style.code, content)
 
   /** Re-apply an ANSI code after every inner reset so nested colors don't break the outer wrapper
     */
-  private def reapplyAfterResets(ansiPrefix: String, line: String): String =
-    if (ansiPrefix.isEmpty) line
-    else ansiPrefix + line.replace(Ansi.RESET, Ansi.RESET + ansiPrefix) + Ansi.RESET
+  private def penOf(codes: String): Screen.Attr = Screen.penFor(Screen.Plain, codes)
 
-  /* Element wrapper that applies color to its content */
-  final case class Colored(color: Color, element: Element) extends Element {
+  private def colorPen(color: Option[Color]): Screen.Attr =
+    color.filter(_.code.nonEmpty).fold(Screen.Plain)(c => penOf(c.code))
 
-    def render: String = {
-      val rendered = element.render
-      if (color.code.isEmpty) rendered
-      else {
-        val prefix = Ansi.sgr(color.code)
-        val lines = rendered.split('\n')
-        lines.map(line => reapplyAfterResets(prefix, line)).mkString("\n")
-      }
+  /* Each cell takes the pen where it doesn't set its own: colour round a coloured part colours
+   * the rest */
+  private def recolored[M](d: Drawn[M], codes: String): Drawn[M] =
+    if (codes.isEmpty) d
+    else
+      new Screen.Sketch(d.lineCount)
+        .place(d, 0, 0, count = d.lineCount, pen = penOf(codes))
+        .done(d.hits)
+
+  /* Pieces side by side on row y, each (text, how many times) */
+  private def edge(s: Screen.Sketch, y: Int, pieces: (String, Int)*): Unit =
+    pieces.foldLeft(0) { case (x, (p, n)) =>
+      val d = Screen.piece(p)
+      s.tile(d, x, y, across = n)
+      x + n * d.width
+    }
+
+  /* `rows` lines of d between `left` and `right`, padded to `innerWidth`, under `top` and over
+   * `bottom` */
+  private def framed[M](
+      d: Drawn[M],
+      lines: Int,
+      rows: Int,
+      innerWidth: Int,
+      top: Seq[(String, Int)],
+      left: String,
+      right: String,
+      bottom: Seq[(String, Int)],
+      hits: List[(Rect, Handlers[M])]
+  ): Drawn[M] = {
+    val s = new Screen.Sketch(rows + 2)
+    val l = Screen.piece(left)
+    edge(s, 0, top: _*)
+    s.tile(l, 0, 1, down = rows)
+      .place(d, l.width, 1, count = lines, padTo = innerWidth, padRows = rows)
+      .text(right, l.width + innerWidth, 1, down = rows)
+    edge(s, rows + 1, bottom: _*)
+    s.done(hits)
+  }
+
+  final case class Colored[+M](color: Color, element: View[M])
+      extends Container[M]
+      with Decoration {
+    override private[layoutz] def withBorder(border: Border): Colored[M] =
+      copy(element = element.withBorder(border))
+
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room)
+      recolored(d, color.code)
     }
 
   }
 
-  /* Element wrapper that applies background color to its content */
-  final case class BgColored(color: Color, element: Element) extends Element {
+  final case class BgColored[+M](color: Color, element: View[M])
+      extends Container[M]
+      with Decoration {
+    override private[layoutz] def withBorder(border: Border): BgColored[M] =
+      copy(element = element.withBorder(border))
 
-    def render: String = {
-      val rendered = element.render
-      if (color.bgCode.isEmpty) rendered
-      else {
-        val prefix = Ansi.sgr(color.bgCode)
-        val lines = rendered.split('\n')
-        lines.map(line => reapplyAfterResets(prefix, line)).mkString("\n")
-      }
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room)
+      recolored(d, color.bgCode)
     }
 
   }
 
-  /* Element wrapper that applies style to its content */
-  final case class Styled(style: Style, element: Element) extends Element {
+  final case class Styled[+M](style: Style, element: View[M])
+      extends Container[M]
+      with Decoration {
+    override private[layoutz] def withBorder(border: Border): Styled[M] =
+      copy(element = element.withBorder(border))
 
-    def render: String = {
-      val rendered = element.render
-      val lines = rendered.split('\n')
-
-      style match {
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room)
+      val codes = style match {
         case combined: CombinedStyle =>
-          val styles = combined.flatten
-          val prefix = styles.map(s => Ansi.sgr(s.code)).mkString
-          lines
-            .map(line => if (prefix.isEmpty) line else reapplyAfterResets(prefix, line))
-            .mkString("\n")
-        case _ =>
-          if (style.code.isEmpty) rendered
-          else {
-            val prefix = Ansi.sgr(style.code)
-            lines.map(line => reapplyAfterResets(prefix, line)).mkString("\n")
-          }
+          combined.flatten.map(_.code).filter(_.nonEmpty).mkString(";")
+        case _                       => style.code
       }
+      recolored(d, codes)
     }
 
   }
@@ -529,7 +699,6 @@ package object layoutz {
       if (id == 0) 1 else id
     }
 
-    /* Astral-safe code point */
     private def cp2str(cp: Int): String =
       if (cp < 0x10000) cp.toChar.toString
       else {
@@ -574,7 +743,7 @@ package object layoutz {
             val preamble = rendered.substring(i, esc)
             rendered.indexOf(Ansi.ST, esc + 3) match {
               case -1 =>
-                /* Unterminated APC.. keep verbatim rather than corrupt the stream. */
+                /* unterminated: kept as it is rather than cut */
                 (rendered.substring(esc) :: preamble :: acc).reverse.mkString
               case end =>
                 val blockEnd = end + 2
@@ -595,7 +764,7 @@ package object layoutz {
       if (rendered.indexOf(Ansi.ESC) < 0) rendered else walk(0, Nil)
     }
 
-    /* Find `i=<digits>` in a kitty-keys substring and return the parsed integer; 0 if absent. */
+    /* The `i=<digits>` among an escape's keys; 0 if there's none */
     private def parseIdKey(keys: String): Int =
       keys.split(',').collectFirst {
         case k if k.startsWith("i=") =>
@@ -637,44 +806,39 @@ package object layoutz {
   def kittyRGBA(pixels: Array[Byte], pxW: Int, pxH: Int, cols: Int, rows: Int): KittyImage =
     KittyImage(pixels, KittyProtocol.FORMAT_RGBA, cols, rows, pxW = pxW, pxH = pxH)
 
-  /* Margin element that adds a prefix to each line of content */
-  final case class Margin(
+  final case class Margin[+M](
       prefix: String,
-      elements: Seq[Element],
+      elements: Seq[View[M]],
       color: Option[Color] = None
-  ) extends Element {
+  ) extends Container[M] {
 
-    def render: String = {
+    override def draw(room: Room): Drawn[M] = {
       val content =
         if (elements.length == 1) elements.head else Layout(elements)
-      val rendered = content.render
-      val lines = rendered.split('\n')
-
-      val coloredPrefix = color match {
-        case Some(c) => wrapAnsi(c, prefix)
-        case None    => prefix
-      }
-
-      lines.map(line => s"$coloredPrefix $line").mkString("\n")
+      val d = content.draw(room.shrink(realLength(prefix) + 1, 0))
+      val p = Screen.piece(prefix)
+      val n = d.lineCount
+      new Screen.Sketch(n)
+        .tile(p, 0, 0, down = n, pen = colorPen(color))
+        .blank(p.width, 0, 1, n)
+        .place(d, p.width + 1, 0, count = n)
+        .done(moveHits(d.hits, 0, p.width + 1))
     }
 
   }
 
-  /* Underline element that draws a line under any element */
-  final case class Underline(
-      element: Element,
+  final case class Underline[+M](
+      element: View[M],
       underlineChar: String = "─",
       color: Option[Color] = None
-  ) extends Element {
+  ) extends Container[M] {
 
-    def render: String = {
-      val content = element.render
-      val lines = content.split('\n')
-      val maxWidth = if (lines.isEmpty) 0 else lines.map(realLength).max
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room.unsized)
+      val maxWidth = d.width
 
-      if (maxWidth == 0) return content
+      if (maxWidth == 0) return d
 
-      /* Build underline by repeating pattern to match width */
       val underline = if (underlineChar.length >= maxWidth) {
         underlineChar.take(maxWidth)
       } else {
@@ -683,20 +847,65 @@ package object layoutz {
         (underlineChar * repeats) + underlineChar.take(remainder)
       }
 
-      val coloredUnderline = color match {
-        case Some(c) => wrapAnsi(c, underline)
-        case None    => underline
-      }
-
-      content + "\n" + coloredUnderline
+      new Screen.Sketch(d.height + 1)
+        .place(d, 0, 0)
+        .text(underline, 0, d.height, pen = colorPen(color))
+        .done(d.hits)
     }
 
   }
 
-  /* Ordered list with numbered items - supports automatic nesting */
-  final case class OrderedList(items: Seq[Element]) extends Element {
+  /* Each one's lines padded to its width, `spacing` apart */
+  private def sideBySide[M](
+      drawn: IndexedSeq[Drawn[M]],
+      spacing: Int,
+      trim: Boolean = false
+  ): Drawn[M] = {
+    val height = drawn.map(_.lineCount).max
+    val s = new Screen.Sketch(height)
+    val hits = List.newBuilder[(Rect, Handlers[M])]
+    var x = 0
+    drawn.zipWithIndex.foreach { case (d, e) =>
+      if (e > 0) { s.blank(x, 0, spacing, height); x += spacing }
+      s.place(d, x, 0, count = d.lineCount, padTo = d.width, padRows = height)
+      hits ++= moveHits(d.hits, 0, x)
+      x += d.width
+    }
+    if (trim) s.trim()
+    s.done(hits.result())
+  }
 
-    /* Numbering styles for different nesting levels */
+  private def stackDrawn[M](pieces: Seq[Drawn[M]]): Drawn[M] =
+    if (pieces.isEmpty) Drawn("")
+    else {
+      var rows = 0
+      pieces.foreach(p => rows += p.height)
+      val s = new Screen.Sketch(rows)
+      val hits = List.newBuilder[(Rect, Handlers[M])]
+      var row = 0
+      pieces.foreach { p =>
+        if (p.hits.nonEmpty) hits ++= moveHits(p.hits, row, 0)
+        s.place(p, 0, row)
+        row += p.height
+      }
+      s.done(hits.result())
+    }
+
+  /* `rest` is as wide as `first` */
+  private def hangDrawn[M](first: String, rest: String, d: Drawn[M]): Drawn[M] = {
+    val f = Screen.piece(first)
+    val n = math.max(1, d.lineCount)
+    new Screen.Sketch(n)
+      .tile(f, 0, 0)
+      .text(rest, 0, 1, down = n - 1)
+      .place(d, f.width, 0, count = d.lineCount)
+      .done(moveHits(d.hits, 0, f.width))
+  }
+
+  /* A list inside is numbered on its own, one level in */
+  final case class OrderedList[+M](items: Seq[View[M]]) extends Container[M] {
+
+    /* 1, a, i, then round again */
     private def getNumbering(index: Int, level: Int): String = level % 3 match {
       case 0 => (index + 1).toString
       case 1 => ('a' + index).toChar.toString
@@ -717,167 +926,110 @@ package object layoutz {
       convert(n, mappings)
     }
 
-    def render: String = renderAtLevel(0)
+    override def draw(room: Room): Drawn[M] = drawAtLevel(0, room)
 
-    private def renderAtLevel(level: Int): String = {
-      if (items.isEmpty) return ""
+    private def drawAtLevel(level: Int, room: Room): Drawn[M] = {
+      if (items.isEmpty) return Drawn("")
 
       val indent = "  " * level
-      val (_, rendered) = items.foldLeft((0, Seq.empty[String])) { case ((num, acc), item) =>
+      val (_, pieces) = items.foldLeft((0, Seq.empty[Drawn[M]])) { case ((num, acc), item) =>
         item match {
-          case nestedList: OrderedList =>
-            (num, acc :+ nestedList.renderAtLevel(level + 1))
+          case nestedList: OrderedList[M @unchecked] =>
+            (num, acc :+ nestedList.drawAtLevel(level + 1, room))
           case other =>
             val number = getNumbering(num, level)
-            val content = other.render
-            val lines = content.split('\n')
-            val result = if (lines.length == 1) {
-              s"$indent$number. ${lines.head}"
-            } else {
-              val lineIndent = indent + " " * (number.length + 2)
-              (s"$indent$number. ${lines.head}" +: lines.tail.map(l => s"$lineIndent$l")).mkString(
-                "\n"
-              )
-            }
-            (num + 1, acc :+ result)
+            val lineIndent = indent + " " * (number.length + 2)
+            (num + 1, acc :+ hangDrawn(s"$indent$number. ", lineIndent, other.draw(room.unsized)))
         }
       }
-      rendered.mkString("\n")
+      stackDrawn(pieces)
     }
 
   }
 
-  final case class UnorderedList(items: Seq[Element], bullet: String = "•")
-      extends Element {
+  final case class UnorderedList[+M](items: Seq[View[M]], bullet: String = "•")
+      extends Container[M] {
 
-    def render: String = renderAtLevel(0)
+    override def draw(room: Room): Drawn[M] = drawAtLevel(0, room)
 
-    private def renderAtLevel(level: Int): String = {
-      if (items.isEmpty) return ""
+    private def drawAtLevel(level: Int, room: Room): Drawn[M] = {
+      if (items.isEmpty) return Drawn("")
 
-      val currentBullet = if (bullet == "•") {
-        /* Auto bullet - use level-appropriate style */
-        Glyphs.BULLET_STYLES(level % Glyphs.BULLET_STYLES.length)
-      } else {
-        /* Custom bullet - use as specified */
-        bullet
+      /* the default bullet changes with depth; one given is kept at every level */
+      val currentBullet =
+        if (bullet == "•") Glyphs.BULLET_STYLES(level % Glyphs.BULLET_STYLES.length)
+        else bullet
+
+      stackDrawn(items.map {
+        case nestedList: UnorderedList[M @unchecked] =>
+          nestedList.drawAtLevel(level + 1, room)
+        case other =>
+          val indent = "  " * level
+          val lineIndent = indent + " " * (currentBullet.length + 1)
+          hangDrawn(s"$indent$currentBullet ", lineIndent, other.draw(room.unsized))
+      })
+    }
+
+  }
+
+  final case class Centered[+M](element: View[M], targetWidth: Int) extends Container[M] {
+
+    override def draw(room: Room): Drawn[M] = centerDrawn(element.draw(room.unsized), targetWidth)
+
+  }
+
+  /* The block centred as one: every line gets the same left padding */
+  private def centerDrawn[M](d: Drawn[M], targetWidth: Int): Drawn[M] =
+    if (d.width >= targetWidth) d
+    else {
+      val left = (targetWidth - d.width + 1) / 2
+      val n = d.lineCount
+      new Screen.Sketch(n)
+        .blank(0, 0, left, n)
+        .place(d, left, 0, count = n, padTo = targetWidth - left, padRows = n)
+        .done(moveHits(d.hits, 0, left))
+    }
+
+  /* Centred in the width its parent lays it out in */
+  final case class AutoCentered[+M](element: View[M]) extends Container[M] {
+    override def draw(room: Room): Drawn[M] = element.draw(room)
+  }
+
+  final case class LeftAligned[+M](element: View[M], targetWidth: Int) extends Container[M] {
+
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room.unsized)
+      val n = d.lineCount
+      new Screen.Sketch(n).place(d, 0, 0, count = n, padTo = targetWidth, padRows = n).done(d.hits)
+    }
+
+  }
+
+  final case class RightAligned[+M](element: View[M], targetWidth: Int) extends Container[M] {
+
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room.unsized)
+      val shifts = d.widths.take(d.lineCount).map(w => math.max(0, targetWidth - w))
+      val s = new Screen.Sketch(shifts.length)
+      shifts.indices.foreach { i =>
+        s.blank(0, i, shifts(i)).place(d, shifts(i), i, from = i, count = 1)
       }
-
-      items
-        .map { item =>
-          item match {
-            case nestedList: UnorderedList =>
-              /* Nested list - render with increased level */
-              nestedList.renderAtLevel(level + 1)
-            case other =>
-              /* Regular item - render with current level indentation */
-              val content = other.render
-              val lines = content.split('\n')
-              val indent = "  " * level /* 2 spaces per level */
-
-              if (lines.length == 1) {
-                s"$indent$currentBullet ${lines.head}"
-              } else {
-                val firstLine = s"$indent$currentBullet ${lines.head}"
-                val lineIndent = indent + " " * (currentBullet.length + 1)
-                val remainingLines = lines.tail.map(line => s"$lineIndent$line")
-                (firstLine +: remainingLines).mkString("\n")
-              }
-          }
-        }
-        .mkString("\n")
+      val hits = moveHitsByLine(d.hits, 0, line => if (line < shifts.length) shifts(line) else 0)
+      s.done(hits)
     }
 
   }
 
-  /* Center-align element within specified width */
-  final case class Centered(element: Element, targetWidth: Int)
-      extends Element {
+  /* Text wrapping element that breaks long lines at word boundaries. Reflowed text can't keep
+   * mouse regions: they survive only if nothing needed wrapping. */
+  final case class Wrapped[+M](element: View[M], maxWidth: Int) extends Container[M] {
 
-    def render: String = {
-      val content = element.render
-      val lines = content.split('\n')
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room.unsized)
+      val lines = d.text.splitLines
 
-      /* Find the longest line to center the whole block as a unit */
-      val maxLineLength = if (lines.isEmpty) 0 else lines.map(realLength).max
-
-      if (maxLineLength >= targetWidth) {
-        /* Content already wider than target - don't modify */
-        content
-      } else {
-        /* Center the whole block - all lines get the same left padding */
-        val totalPadding = targetWidth - maxLineLength
-        val leftPadding = (totalPadding + 1) / 2
-
-        lines
-          .map { line =>
-            val lineLength = realLength(line)
-            val rightPadding = targetWidth - lineLength - leftPadding
-            (" " * leftPadding) + line + (" " * math.max(0, rightPadding))
-          }
-          .mkString("\n")
-      }
-    }
-
-  }
-
-  /* Auto-center element based on layout context */
-  final case class AutoCentered(element: Element) extends Element {
-    def render: String = element.render // Will be resolved by container
-  }
-
-  /* Left-align element within specified width */
-  final case class LeftAligned(element: Element, targetWidth: Int)
-      extends Element {
-
-    def render: String = {
-      val content = element.render
-      val lines = content.split('\n')
-
-      lines
-        .map { line =>
-          val lineLength = realLength(line)
-          if (lineLength >= targetWidth) {
-            line // If line is already wider than target width, don't truncate
-          } else {
-            line + (" " * (targetWidth - lineLength))
-          }
-        }
-        .mkString("\n")
-    }
-
-  }
-
-  /* Right-align element within specified width */
-  final case class RightAligned(element: Element, targetWidth: Int)
-      extends Element {
-
-    def render: String = {
-      val content = element.render
-      val lines = content.split('\n')
-
-      lines
-        .map { line =>
-          val lineLength = realLength(line)
-          if (lineLength >= targetWidth) {
-            line // If line is already wider than target width, don't truncate
-          } else {
-            (" " * (targetWidth - lineLength)) + line
-          }
-        }
-        .mkString("\n")
-    }
-
-  }
-
-  /* Text wrapping element that breaks long lines at word boundaries */
-  final case class Wrapped(element: Element, maxWidth: Int) extends Element {
-
-    def render: String = {
-      val content = element.render
-      val lines = content.split('\n')
-
-      lines.flatMap(wrapLine).mkString("\n")
+      val text = lines.flatMap(wrapLine).mkString("\n")
+      Drawn(text, if (text == d.text) d.hits else Nil)
     }
 
     private def wrapLine(line: String): Seq[String] =
@@ -897,17 +1049,17 @@ package object layoutz {
   }
 
   /** Text justification - wraps and makes each line fit exactly the target width by distributing
-    * spaces
+    * spaces. Reflowed text drops mouse regions.
     */
-  final case class Justified(
-      element: Element,
+  final case class Justified[+M](
+      element: View[M],
       targetWidth: Int,
       justifyLastLine: Boolean = false
-  ) extends Element {
+  ) extends View[M] {
 
     def render: String = {
       val content = element.render
-      val lines = content.split('\n')
+      val lines = content.splitLines
 
       val allLines = lines.flatMap(wrapLine)
 
@@ -985,9 +1137,10 @@ package object layoutz {
       char * actualWidth
     }
 
+    override def draw(room: Room): Drawn[Nothing] = Drawn(ruleAcross(char, room).getOrElse(render))
+
   }
 
-  /* Fluent horizontal rule builder */
   final case class HorizontalRuleBuilder(
       char: String = "─",
       ruleWidth: Option[Int] = None
@@ -1003,93 +1156,115 @@ package object layoutz {
       char * actualWidth
     }
 
+    override def draw(room: Room): Drawn[Nothing] = Drawn(ruleAcross(char, room).getOrElse(render))
+
   }
 
-  /* Structured key-value pairs */
-  final case class KeyValue(pairs: Seq[(Element, Element)]) extends Element {
+  private def ruleAcross(char: String, room: Room): Option[String] =
+    room.widthToFill.map(w => Sizing.cutLine(char * (w / math.max(1, realLength(char)) + 1), w))
 
-    def render: String = {
-      if (pairs.isEmpty) return ""
+  final case class KeyValue[+M](pairs: Seq[(View[M], View[M])]) extends Container[M] {
 
-      val renderedPairs = pairs.map { case (k, v) => (k.render, v.render) }
-      val maxKeyLength = renderedPairs.map(p => realLength(p._1)).max
+    override def draw(room: Room): Drawn[M] = {
+      if (pairs.isEmpty) return Drawn("")
+
+      val drawnPairs = pairs.map { case (k, v) => (k.draw(room.unsized), v.draw(room.unsized)) }
+      val maxKeyLength = drawnPairs.map(p => realLength(p._1.text)).max
       val alignmentPosition = maxKeyLength + 2
 
-      renderedPairs
-        .map { case (key, value) =>
-          val keyWithColon = s"$key:"
-          val spacesNeeded = alignmentPosition - realLength(keyWithColon)
-          val padding = " " * math.max(1, spacesNeeded)
-          s"$keyWithColon$padding$value"
-        }
-        .mkString("\n")
+      stackDrawn(drawnPairs.map { case (key, value) =>
+        val keyWithColon = s"${key.text}:"
+        val spacesNeeded = alignmentPosition - realLength(keyWithColon)
+        val padding = " " * math.max(1, spacesNeeded)
+        /* the value starts on the key's last line, after it and the padding */
+        val keyRows = keyWithColon.count(_ == '\n')
+        val valueCol = realLength(keyWithColon.substring(keyWithColon.lastIndexOf('\n') + 1)) +
+          padding.length
+        Drawn(
+          s"$keyWithColon$padding${value.text}",
+          key.hits ++ moveHitsByLine(value.hits, keyRows, line => if (line == 0) valueCol else 0)
+        )
+      })
     }
 
   }
 
-  /* Tabular data with headers and borders */
-  final case class Table(
-      headers: Seq[Element],
-      rows: Seq[Seq[Element]],
+  final case class Table[+M](
+      headers: Seq[View[M]],
+      rows: Seq[Seq[View[M]]],
       borderStyle: Border = Border.Single
-  ) extends Element {
+  ) extends Container[M] {
+    override private[layoutz] def withBorder(border: Border): Table[M] =
+      copy(borderStyle = border)
 
-    def render: String = {
-      val expectedColumnCount = headers.length
-
-      val normalizedRows = rows.map(normalizeRowLength(_, expectedColumnCount))
-
-      val headerLines = headers.map(_.render.split('\n'))
-      val rowLines = normalizedRows.map(_.map(_.render.split('\n')))
-      val allRowLines = headerLines +: rowLines
-
-      val columnWidths = calculateColumnWidths(allRowLines)
-      val borders = TableBorders(columnWidths, borderStyle)
-
-      val headerRowHeight = headerLines.map(_.length).max
-      val headerRows = buildMultilineTableRows(
-        headerLines,
-        columnWidths,
-        headerRowHeight,
-        borderStyle
-      )
-
-      val dataRows = rowLines.flatMap { row =>
-        val rowHeight = row.map(_.length).max
-        buildMultilineTableRows(row, columnWidths, rowHeight, borderStyle)
+    override def draw(room: Room): Drawn[M] = {
+      val columns = headers.length
+      val cellRoom = room.unsized
+      /* the header, then each row cut or padded to the header's columns */
+      lazy val blank = Text("").draw(cellRoom)
+      val cells = new Array[Array[Drawn[M]]](rows.length + 1)
+      val heights = new Array[Int](cells.length)
+      val columnWidths = new Array[Int](columns)
+      var r = 0
+      (headers +: rows).foreach { row =>
+        val it = row.iterator
+        val drawn = new Array[Drawn[M]](columns)
+        var c = 0
+        while (c < columns) {
+          val d = if (it.hasNext) it.next().draw(cellRoom) else blank
+          drawn(c) = d
+          heights(r) = math.max(heights(r), d.lineCount)
+          columnWidths(c) = math.max(columnWidths(c), d.width)
+          c += 1
+        }
+        cells(r) = drawn
+        r += 1
       }
+      val borders = TableBorders(columnWidths.toSeq, borderStyle)
 
-      (Seq(borders.top) ++ headerRows ++ Seq(
-        borders.separator
-      ) ++ dataRows :+ borders.bottom).mkString("\n")
+      /* Cell hits: columns start after "vl " and each "width + ' vl '", rows after the top
+       * border, and the separator under the header */
+      val sep = realLength(borderStyle.vLeft) + 2
+      val columnLefts = columnWidths.scanLeft(realLength(borderStyle.vLeft) + 1)(_ + _ + sep)
+      /* rows start under the top border, and under the separator after the header */
+      val tops = new Array[Int](cells.length)
+      tops(0) = 1
+      for (r <- 1 until cells.length)
+        tops(r) = tops(r - 1) + heights(r - 1) + (if (r == 1) 1 else 0)
+      val hits =
+        if (cells.forall(_.forall(_.hits.isEmpty))) Nil
+        else
+          cells.indices.toList.flatMap { r =>
+            cells(r).toList.zip(columnLefts).flatMap { case (d, l) => moveHits(d.hits, tops(r), l) }
+          }
+
+      val (vl, vr) = (borderStyle.vLeft, borderStyle.vRight)
+      val (left, mid, right) =
+        (Screen.piece(s"$vl "), Screen.piece(s" $vl "), Screen.piece(s" $vr"))
+      val height = heights.sum
+      val sk = new Screen.Sketch(height + 3).text(borders.top, 0, 0)
+      /* rows from until until, h tall from y: a border down each side and between the columns */
+      def block(from: Int, until: Int, y: Int, h: Int): Unit = {
+        sk.tile(left, 0, y, down = h)
+        for (c <- 1 until columns) sk.tile(mid, columnLefts(c) - mid.width, y, down = h)
+        sk.tile(right, columnLefts(columns) - mid.width, y, down = h)
+        for (r <- from until until; c <- 0 until columns) {
+          val d = cells(r)(c)
+          sk.place(
+            d,
+            columnLefts(c),
+            tops(r),
+            count = d.lineCount,
+            padTo = columnWidths(c),
+            padRows = heights(r)
+          )
+        }
+      }
+      block(0, 1, 1, heights(0))
+      sk.text(borders.separator, 0, 1 + heights(0))
+      block(1, cells.length, 2 + heights(0), height - heights(0))
+      sk.text(borders.bottom, 0, height + 2).done(hits)
     }
-
-    /** Normalize row length to match expected column count. Truncates if too long, pads with empty
-      * strings if too short.
-      */
-    private def normalizeRowLength(
-        row: Seq[Element],
-        expectedColumnCount: Int
-    ): Seq[Element] =
-      if (row.length == expectedColumnCount) {
-        row
-      } else if (row.length > expectedColumnCount) {
-        row.take(expectedColumnCount)
-      } else {
-        val paddingNeeded = expectedColumnCount - row.length
-        row ++ Seq.fill(paddingNeeded)(Text(""))
-      }
-
-    private def calculateColumnWidths(
-        allRowLines: Seq[Seq[Array[String]]]
-    ): Seq[Int] =
-      headers.indices.map { columnIndex =>
-        allRowLines.flatMap { row =>
-          if (columnIndex < row.length) {
-            row(columnIndex).map(line => realLength(line))
-          } else Seq(0)
-        }.max
-      }
 
     private case class TableBorders(
         top: String,
@@ -1105,7 +1280,6 @@ package object layoutz {
         val topSegments = widths.map(ht * _)
         val bottomSegments = widths.map(hb * _)
 
-        /* Table junction characters */
         val (teeDown, teeUp, teeLeft, teeRight, cross) = style match {
           case Border.None => (" ", " ", " ", " ", " ")
           case Border.Single | Border.Dashed | Border.Dotted | Border.Round =>
@@ -1144,34 +1318,8 @@ package object layoutz {
 
     }
 
-    private def buildMultilineTableRows(
-        cellLines: Seq[Array[String]],
-        widths: Seq[Int],
-        rowHeight: Int,
-        style: Border
-    ): Seq[String] = {
-      val (vl, vr) = (style.vLeft, style.vRight)
-
-      (0 until rowHeight).map { lineIndex =>
-        cellLines
-          .zip(widths)
-          .map { case (lines, width) =>
-            val line = if (lineIndex < lines.length) lines(lineIndex) else ""
-            val visibleLength = realLength(line)
-            val padding = width - visibleLength
-            line + (" " * math.max(0, padding))
-          }
-          .mkString(
-            s"$vl ",
-            s" $vl ",
-            s" $vr"
-          )
-      }
-    }
-
   }
 
-  /* Horizontal progress indicator */
   final case class InlineBar(label: Element, progress: Double) extends Element {
 
     def render: String = {
@@ -1180,8 +1328,8 @@ package object layoutz {
         (clampedProgress * Dimensions.PROGRESS_BAR_WIDTH).toInt
       val emptySegments = Dimensions.PROGRESS_BAR_WIDTH - filledSegments
 
-      val bar =
-        Glyphs.BAR_FILLED * filledSegments + Glyphs.BAR_EMPTY * emptySegments
+      val bar = fullBar.substring(0, filledSegments * Glyphs.BAR_FILLED.length) +
+        emptyBar.substring(0, emptySegments * Glyphs.BAR_EMPTY.length)
       val percentage = (clampedProgress * 100).toInt
 
       s"${flattenToSingleLine(label)} [$bar] $percentage%"
@@ -1189,53 +1337,50 @@ package object layoutz {
 
   }
 
-  /* Dashboard status card */
-  final case class StatusCard(
-      label: Element,
-      content: Element,
+  /* bars are cut from these, rather than built a glyph at a time */
+  private val fullBar = Glyphs.BAR_FILLED * Dimensions.PROGRESS_BAR_WIDTH
+  private val emptyBar = Glyphs.BAR_EMPTY * Dimensions.PROGRESS_BAR_WIDTH
+
+  final case class StatusCard[+M](
+      label: View[M],
+      content: View[M],
       borderStyle: Border = Border.Single
-  ) extends Element {
+  ) extends Container[M] {
+    override private[layoutz] def withBorder(border: Border): StatusCard[M] =
+      copy(borderStyle = border)
 
-    def render: String = {
-      val labelRendered = label.render
-      val contentRendered = content.render
+    override def draw(room: Room): Drawn[M] = {
+      val labelDrawn = label.draw(room.unsized)
+      val contentDrawn = content.draw(room.unsized)
 
-      val labelLines = labelRendered.split('\n')
-      val contentLines = contentRendered.split('\n')
-      val allLines = labelLines ++ contentLines
-
-      val maxTextLength =
-        if (allLines.isEmpty) 0
-        else allLines.map(line => realLength(line)).max
-      val contentWidth = maxTextLength + Dimensions.MIN_CONTENT_PADDING
+      val (labelLines, contentLines) = (labelDrawn.lineCount, contentDrawn.lineCount)
+      val both = new Screen.Sketch(labelLines + contentLines)
+        .place(labelDrawn, 0, 0, count = labelLines)
+        .place(contentDrawn, 0, labelLines, count = contentLines)
+        .done(Nil)
+      val contentWidth = both.width + Dimensions.MIN_CONTENT_PADDING
 
       val (tl, tr, bl, br) =
         (borderStyle.topLeft, borderStyle.topRight, borderStyle.bottomLeft, borderStyle.bottomRight)
       val (ht, hb, vl, vr) =
         (borderStyle.hTop, borderStyle.hBottom, borderStyle.vLeft, borderStyle.vRight)
 
-      val topBorder = tl + ht * (contentWidth + 2) + tr
-      val bottomBorder = bl + hb * (contentWidth + 2) + br
-
-      val labelCardLines = labelLines.map { line =>
-        val visibleLength = realLength(line)
-        val padding = contentWidth - visibleLength
-        s"$vl $line${" " * padding} $vr"
-      }
-
-      val contentCardLines = contentLines.map { line =>
-        val visibleLength = realLength(line)
-        val padding = contentWidth - visibleLength
-        s"$vl $line${" " * padding} $vr"
-      }
-
-      (Seq(topBorder) ++ labelCardLines ++ contentCardLines :+ bottomBorder)
-        .mkString("\n")
+      val dx = realLength(vl) + 1
+      framed(
+        both,
+        both.height,
+        both.height,
+        contentWidth,
+        Seq(tl -> 1, ht -> (contentWidth + 2), tr -> 1),
+        s"$vl ",
+        s" $vr",
+        Seq(bl -> 1, hb -> (contentWidth + 2), br -> 1),
+        moveHits(labelDrawn.hits, 1, dx) ++ moveHits(contentDrawn.hits, 1 + labelLines, dx)
+      )
     }
 
   }
 
-  /* Text input field with label and current value */
   final case class TextInput(
       label: String,
       value: String,
@@ -1252,7 +1397,6 @@ package object layoutz {
 
   }
 
-  /* Single choice selector - pick one option from a list */
   final case class SingleChoice(
       label: String,
       options: Seq[String],
@@ -1274,7 +1418,6 @@ package object layoutz {
 
   }
 
-  /* Multi choice selector - pick multiple options from a list */
   final case class MultiChoice(
       label: String,
       options: Seq[String],
@@ -1299,28 +1442,26 @@ package object layoutz {
 
   }
 
-  /* Form builder helper - combines multiple inputs with validation */
-  final case class Form(
+  /* Fields under a title, then errorMessage once showErrors is set */
+  final case class Form[+M](
       title: String,
-      fields: Seq[Element],
+      fields: Seq[View[M]],
       activeField: Int = 0,
       showErrors: Boolean = false,
       errorMessage: Option[String] = None
-  ) extends Element {
+  ) extends Container[M] {
 
-    def render: String = {
+    override def draw(room: Room): Drawn[M] = {
       val titleLine = s"=== $title ==="
-      val fieldLines = fields.map(_.render)
       val errorLines = if (showErrors && errorMessage.isDefined) {
         Seq("", s"⚠ ${errorMessage.get}")
       } else Seq.empty
 
-      (titleLine +: fieldLines ++: errorLines).mkString("\n")
+      stackDrawn((Drawn(titleLine) +: fields.map(_.draw(room.unsized))) ++ errorLines.map(Drawn(_)))
     }
 
   }
 
-  /* Animated spinner for loading states */
   final case class Spinner(
       label: String = "",
       frame: Int = 0,
@@ -1377,35 +1518,16 @@ package object layoutz {
 
   }
 
-  /* Simple column layout */
-  final case class Columns(elements: Seq[Element], spacing: Int = 2)
-      extends Element {
+  final case class Columns[+M](elements: Seq[View[M]], spacing: Int = 2) extends Container[M] {
 
-    def render: String = {
-      if (elements.isEmpty) return ""
+    override def draw(room: Room): Drawn[M] = {
+      if (elements.isEmpty) return Drawn("")
 
-      val rendered = elements.map(_.render.split('\n'))
-      val maxHeight = rendered.map(_.length).max
-      val widths = elements.map(_.width)
-
-      (0 until maxHeight)
-        .map { row =>
-          rendered
-            .zip(widths)
-            .map { case (lines, width) =>
-              val line = if (row < lines.length) lines(row) else ""
-              val visualLen = realLength(line)
-              val padding = math.max(0, width - visualLen)
-              line + (" " * padding)
-            }
-            .mkString(" " * spacing)
-        }
-        .mkString("\n")
+      sideBySide(elements.map(_.draw(room.unsized)).toIndexedSeq, spacing)
     }
 
   }
 
-  /* Horizontal bar chart */
   final case class Chart(
       data: Seq[(Element, Double)],
       maxWidth: Int = Dimensions.DEFAULT_CHART_WIDTH
@@ -1477,8 +1599,9 @@ package object layoutz {
         (x, y) <- s.points
       } {
         val px = ((x - xMin) / xRange * (pixelWidth - 1)).toInt.max(0).min(pixelWidth - 1)
+        /* y grows up, rows down */
         val py =
-          ((yMax - y) / yRange * (pixelHeight - 1)).toInt.max(0).min(pixelHeight - 1) // Y inverted
+          ((yMax - y) / yRange * (pixelHeight - 1)).toInt.max(0).min(pixelHeight - 1)
         val cellX = px / 2
         val cellY = py / 4
         val dotX = px % 2
@@ -1487,7 +1610,7 @@ package object layoutz {
         dotCount(cellY)(cellX)(seriesIdx) += 1
       }
 
-      /* Origin axes at x=0, y=0 */
+      /* the axes through 0, where 0 is in range */
       if (showOrigin) {
         if (yMin < 0 && yMax > 0) {
           val py = ((yMax - 0) / yRange * (pixelHeight - 1)).toInt
@@ -1515,7 +1638,7 @@ package object layoutz {
         }
       }
 
-      /* Dominant series per cell (most dots wins) */
+      /* a cell takes the colour of the series with the most dots in it */
       for {
         y <- 0 until plotHeight
         x <- 0 until plotWidth
@@ -1570,14 +1693,13 @@ package object layoutz {
     }
 
     private def formatNum(d: Double): String = {
-      val v = if (d == 0.0) 0.0 else d // Normalize -0.0 to 0.0
+      val v = if (d == 0.0) 0.0 else d /* -0.0 would show as -0 */
       if (v == v.toLong) v.toLong.toString
       else f"$v%.1f"
     }
 
   }
 
-  /* Factory for plot */
   def plot(
       width: Int = 60,
       height: Int = 20,
@@ -1627,7 +1749,7 @@ package object layoutz {
       val grid = Array.fill(pieHeight, pieWidth)(0)
       val sliceCount = Array.fill(pieHeight, pieWidth, slices.length)(0)
 
-      /* Fill pie, scale dy for terminal aspect ratio */
+      /* dy scaled so the pie comes out round */
       for {
         py <- 0 until pixelHeight
         px <- 0 until pixelWidth
@@ -1653,7 +1775,7 @@ package object layoutz {
         }
       }
 
-      /* Dominant slice per cell */
+      /* a cell takes the colour of the slice with the most dots in it */
       val colorGrid = Array.tabulate(pieHeight, pieWidth) { (y, x) =>
         val counts = sliceCount(y)(x)
         if (counts.exists(_ > 0)) {
@@ -1722,7 +1844,6 @@ package object layoutz {
         val nextThreshold = (chartHeight - row).toDouble / chartHeight
 
         val axisLabel = if (showAxis) {
-          /* Show tick value at each row */
           val tickValue = maxVal * (chartHeight - row).toDouble / chartHeight
           val tickStr =
             if (tickValue == tickValue.toLong) tickValue.toLong.toString else f"$tickValue%.0f"
@@ -1817,7 +1938,6 @@ package object layoutz {
         val rowPixelTop = (chartHeight - row) * 8
 
         val axisLabel = if (showAxis) {
-          /* Show tick value at each row */
           val tickValue = maxVal * (chartHeight - row).toDouble / chartHeight
           val tickStr =
             if (tickValue == tickValue.toLong) tickValue.toLong.toString else f"$tickValue%.0f"
@@ -2057,39 +2177,36 @@ package object layoutz {
   def heatmap(rows: Seq[Seq[Double]]): Heatmap = Heatmap(HeatmapData(rows))
   def heatmap(data: HeatmapData): Heatmap = Heatmap(data)
 
-  /* Banner - decorative text in a box */
-  final case class Banner(content: Element, borderStyle: Border = Border.Double)
-      extends Element {
+  final case class Banner[+M](content: View[M], borderStyle: Border = Border.Double)
+      extends Container[M] {
+    override private[layoutz] def withBorder(border: Border): Banner[M] =
+      copy(borderStyle = border)
 
-    def render: String = {
-      val rendered = content.render
-      val lines = if (rendered.isEmpty) Array("") else rendered.split('\n')
-      val maxWidth =
-        if (lines.isEmpty) 0
-        else lines.map(line => realLength(line)).max
-      val totalWidth = maxWidth + Dimensions.BOX_INNER_PADDING
+    override def draw(room: Room): Drawn[M] = {
+      val d = content.draw(room.unsized)
+      val totalWidth = d.width + Dimensions.BOX_INNER_PADDING
 
       val (tl, tr, bl, br) =
         (borderStyle.topLeft, borderStyle.topRight, borderStyle.bottomLeft, borderStyle.bottomRight)
       val (ht, hb, vl, vr) =
         (borderStyle.hTop, borderStyle.hBottom, borderStyle.vLeft, borderStyle.vRight)
 
-      val top = tl + ht * (totalWidth - Dimensions.BOX_BORDER_WIDTH) + tr
-      val bottom = bl + hb * (totalWidth - Dimensions.BOX_BORDER_WIDTH) + br
-
-      val contentLines = lines.map { line =>
-        val visibleLength = realLength(line)
-        val padding = maxWidth - visibleLength
-        val actualPadding = " " * padding
-        s"$vl $line$actualPadding $vr"
-      }
-
-      (top +: contentLines :+ bottom).mkString("\n")
+      val across = totalWidth - Dimensions.BOX_BORDER_WIDTH
+      framed(
+        d,
+        d.lineCount,
+        d.lineCount,
+        d.width,
+        Seq(tl -> 1, ht -> across, tr -> 1),
+        s"$vl ",
+        s" $vr",
+        Seq(bl -> 1, hb -> across, br -> 1),
+        moveHits(d.hits, 1, realLength(vl) + 1)
+      )
     }
 
   }
 
-  /* Unified border styling for all box-like elements */
   sealed trait Border {
 
     def chars: (
@@ -2101,7 +2218,7 @@ package object layoutz {
         String
     ) // TL, TR, BL, BR, H, V
 
-    /* Directional accessors - override for asymmetric borders (e.g. half-block) */
+    /* Overridden where the sides differ, as half-block's do */
     def topLeft: String = chars._1
     def topRight: String = chars._2
     def bottomLeft: String = chars._3
@@ -2111,7 +2228,6 @@ package object layoutz {
     def vLeft: String = chars._6
     def vRight: String = chars._6
 
-    /* Apply this border style to an element with HasBorder typeclass */
     def apply[T](element: T)(implicit ev: HasBorder[T]): T =
       ev.setBorder(element, this)
 
@@ -2181,7 +2297,7 @@ package object layoutz {
 
   }
 
-  /* Keep BannerStyle and BorderStyle for backward compatibility */
+  /* Older names for Border */
   type BannerStyle = Border
   type BorderStyle = Border
 
@@ -2215,7 +2331,6 @@ package object layoutz {
     val Markdown = Border.Markdown
   }
 
-  /* Typeclass for elements that have configurable borders */
   trait HasBorder[T] {
     def setBorder(element: T, newStyle: Border): T
   }
@@ -2223,65 +2338,16 @@ package object layoutz {
   object HasBorder {
     def apply[T](implicit ev: HasBorder[T]): HasBorder[T] = ev
 
-    implicit val tableBorder: HasBorder[Table] = new HasBorder[Table] {
-      def setBorder(element: Table, newStyle: Border): Table =
-        element.copy(borderStyle = newStyle)
-    }
-
-    implicit val statusCardBorder: HasBorder[StatusCard] =
-      new HasBorder[StatusCard] {
-        def setBorder(element: StatusCard, newStyle: Border): StatusCard =
-          element.copy(borderStyle = newStyle)
-      }
-
-    implicit val boxBorder: HasBorder[Box] = new HasBorder[Box] {
-      def setBorder(element: Box, newStyle: Border): Box =
-        element.copy(borderStyle = newStyle)
-    }
-
-    implicit val bannerBorder: HasBorder[Banner] = new HasBorder[Banner] {
-      def setBorder(element: Banner, newStyle: Border): Banner =
-        element.copy(borderStyle = newStyle)
-    }
-
-    implicit val styledBorder: HasBorder[Styled] = new HasBorder[Styled] {
-      def setBorder(element: Styled, newStyle: Border): Styled =
-        element.element match {
-          case t: Table =>
-            element.copy(element = tableBorder.setBorder(t, newStyle))
-          case sc: StatusCard =>
-            element.copy(element = statusCardBorder.setBorder(sc, newStyle))
-          case b: Box =>
-            element.copy(element = boxBorder.setBorder(b, newStyle))
-          case bn: Banner =>
-            element.copy(element = bannerBorder.setBorder(bn, newStyle))
-          case s: Styled =>
-            element.copy(element = styledBorder.setBorder(s, newStyle))
-          case c: Colored =>
-            element.copy(element = coloredBorder.setBorder(c, newStyle))
-          case _ => element
-        }
-    }
-
-    implicit val coloredBorder: HasBorder[Colored] = new HasBorder[Colored] {
-      def setBorder(element: Colored, newStyle: Border): Colored =
-        element.element match {
-          case t: Table =>
-            element.copy(element = tableBorder.setBorder(t, newStyle))
-          case sc: StatusCard =>
-            element.copy(element = statusCardBorder.setBorder(sc, newStyle))
-          case b: Box =>
-            element.copy(element = boxBorder.setBorder(b, newStyle))
-          case bn: Banner =>
-            element.copy(element = bannerBorder.setBorder(bn, newStyle))
-          case s: Styled =>
-            element.copy(element = styledBorder.setBorder(s, newStyle))
-          case c: Colored =>
-            element.copy(element = coloredBorder.setBorder(c, newStyle))
-          case _ => element
-        }
-    }
-
+    implicit def tableBorder[M]: HasBorder[Table[M]] = _.withBorder(_)
+    implicit def statusCardBorder[M]: HasBorder[StatusCard[M]] = _.withBorder(_)
+    implicit def boxBorder[M]: HasBorder[Box[M]] = _.withBorder(_)
+    implicit def bannerBorder[M]: HasBorder[Banner[M]] = _.withBorder(_)
+    implicit def styledBorder[M]: HasBorder[Styled[M]] = _.withBorder(_)
+    implicit def coloredBorder[M]: HasBorder[Colored[M]] = _.withBorder(_)
+    implicit def bgColoredBorder[M]: HasBorder[BgColored[M]] = _.withBorder(_)
+    implicit def fillBorder[M]: HasBorder[Fill[M]] = _.withBorder(_)
+    implicit def fixedBorder[M]: HasBorder[Fixed[M]] = _.withBorder(_)
+    implicit def viewBorder[M]: HasBorder[View[M]] = _.withBorder(_)
   }
 
   implicit class BorderOps[T](val element: T) extends AnyVal {
@@ -2291,24 +2357,33 @@ package object layoutz {
 
   }
 
-  /* Box - bordered container with optional title */
-  final case class Box(
+  final case class Box[+M](
       title: String = "",
-      elements: Seq[Element],
+      elements: Seq[View[M]],
       borderStyle: Border = Border.Single
-  ) extends Element {
+  ) extends Container[M] {
+    override private[layoutz] def withBorder(border: Border): Box[M] =
+      copy(borderStyle = border)
 
-    def render: String = {
-      /* Combine all elements into a single layout */
+    override def draw(room: Room): Drawn[M] = {
+      /* Under `fill` the inside is the room less the border, and what doesn't fit it is cut so the
+       * border stays whole */
+      val inner = room
+        .within(room.widthToFill, room.heightToFill)
+        .shrink(Dimensions.BOX_INNER_PADDING, Dimensions.BOX_BORDER_HEIGHT)
       val content =
         if (elements.length == 1) elements.head else Layout(elements)
-      val contentLines = content.render.split('\n')
-      val contentWidth =
-        if (contentLines.isEmpty) 0
-        else contentLines.map(line => realLength(line)).max
+      val drawn = Sizing.crop(inner.width, inner.height, content.draw(inner))
+      val lines = drawn.lineCount
+      val rows = math.max(lines, inner.height.getOrElse(0))
+      val contentWidth = drawn.width
       val titleWidth =
         if (title.nonEmpty) title.length + Dimensions.MIN_CONTENT_PADDING else 0
-      val innerWidth = math.max(contentWidth, titleWidth)
+      val innerWidth = inner.width.getOrElse(contentWidth max titleWidth)
+      val shownTitle =
+        if (titleWidth <= innerWidth) title
+        else if (innerWidth <= Dimensions.MIN_CONTENT_PADDING) ""
+        else title.take(innerWidth - Dimensions.MIN_CONTENT_PADDING - 1) + "…"
       val totalWidth = innerWidth + Dimensions.BOX_INNER_PADDING
 
       val (tl, tr, bl, br) =
@@ -2316,77 +2391,80 @@ package object layoutz {
       val (ht, hb, vl, vr) =
         (borderStyle.hTop, borderStyle.hBottom, borderStyle.vLeft, borderStyle.vRight)
 
-      val topBorder = if (title.nonEmpty) {
-        val titlePadding =
-          totalWidth - title.length - Dimensions.BOX_BORDER_WIDTH
-        val leftPad = titlePadding / 2
-        val rightPad = titlePadding - leftPad
-        s"$tl${ht * leftPad}$title${ht * rightPad}$tr"
-      } else {
-        s"$tl${ht * (totalWidth - Dimensions.BOX_BORDER_WIDTH)}$tr"
-      }
+      val across = totalWidth - Dimensions.BOX_BORDER_WIDTH
+      val top =
+        if (shownTitle.isEmpty) Seq(tl -> 1, ht -> across, tr -> 1)
+        else {
+          val titlePadding = across - shownTitle.length
+          val leftPad = titlePadding / 2
+          Seq(tl -> 1, ht -> leftPad, shownTitle -> 1, ht -> (titlePadding - leftPad), tr -> 1)
+        }
 
-      val bottomBorder =
-        s"$bl${hb * (totalWidth - Dimensions.BOX_BORDER_WIDTH)}$br"
-
-      val paddedContent = contentLines.map { line =>
-        val padding = innerWidth - realLength(line)
-        s"$vl $line${" " * padding} $vr"
-      }
-
-      (topBorder +: paddedContent :+ bottomBorder).mkString("\n")
+      framed(
+        drawn,
+        lines,
+        rows,
+        innerWidth,
+        top,
+        s"$vl ",
+        s" $vr",
+        Seq(bl -> 1, hb -> across, br -> 1),
+        moveHits(drawn.hits, 1, realLength(vl) + 1)
+      )
     }
 
   }
 
-  /* Section with title header */
-  final case class Section(
+  final case class Section[+M](
       title: String,
-      content: Element,
+      content: View[M],
       glyph: String = "=",
       flankingChars: Int = 3
-  ) extends Element {
+  ) extends Container[M] {
 
-    def render: String = {
+    override def draw(room: Room): Drawn[M] = {
       val header = s"${glyph * flankingChars} $title ${glyph * flankingChars}"
-      s"$header\n${content.render}"
+      val top = Drawn[M](header)
+      val d = content.draw(room.shrink(0, top.height))
+      new Screen.Sketch(top.height + d.height)
+        .place(top, 0, 0)
+        .place(d, 0, top.height)
+        .done(moveHits(d.hits, top.height, 0))
     }
 
   }
 
-  /* Horizontal element arrangement */
-  final case class Row(elements: Seq[Element]) extends Element {
+  final case class Row[+M](elements: Seq[View[M]], spacing: Int = 1) extends Container[M] {
 
-    def render: String = {
-      if (elements.isEmpty) return ""
+    def gap(columns: Int): Row[M] = copy(spacing = math.max(0, columns))
 
-      val renderedElements = elements.map(_.render.split('\n'))
-      val maxHeight = renderedElements.map(_.length).max
-      val elementWidths = elements.map(_.width)
-      val paddedElements =
-        prepareElementsForRow(renderedElements, elementWidths, maxHeight)
+    override def draw(room: Room): Drawn[M] = {
+      if (elements.isEmpty) return Drawn("")
 
-      (0 until maxHeight)
-        .map { rowIndex =>
-          paddedElements.map(_(rowIndex)).mkString(Glyphs.SPACE).stripTrailing()
-        }
-        .mkString("\n")
+      val gaps = (elements.length - 1) * spacing
+      val drawn = Sizing
+        .share(elements, Axis.Across, room.width, gaps)(room.within(_, room.height))
+        .toIndexedSeq
+      sideBySide(drawn, spacing, trim = true)
     }
 
-    private def prepareElementsForRow(
-        renderedElements: Seq[Array[String]],
-        elementWidths: Seq[Int],
-        maxHeight: Int
-    ): Seq[Array[String]] =
-      renderedElements.zip(elementWidths).map { case (lines, width) =>
-        val paddedLines = lines ++ Array.fill(maxHeight - lines.length)("")
-        paddedLines.map(line => line + Glyphs.SPACE * (width - realLength(line)))
+  }
+
+  final case class RowTight[+M](elements: Seq[View[M]]) extends Container[M] {
+    override def draw(room: Room): Drawn[M] = {
+      val text = new StringBuilder
+      val hits = List.newBuilder[(Rect, Handlers[M])]
+      elements.foreach { e =>
+        val d = e.draw(room.unsized)
+        val soFar = text.toString
+        val top = soFar.count(_ == '\n')
+        val left = realLength(soFar.substring(soFar.lastIndexOf('\n') + 1))
+        /* only the element's first line follows what came before it */
+        hits ++= moveHitsByLine(d.hits, top, line => if (line == 0) left else 0)
+        text ++= d.text
       }
-
-  }
-
-  final case class RowTight(elements: Seq[Element]) extends Element {
-    def render: String = elements.map(_.render).mkString
+      Drawn(text.toString, hits.result())
+    }
   }
 
   /** Tree structure GADT for hierarchical data visualization. Supports both branch nodes (with
@@ -2456,30 +2534,45 @@ package object layoutz {
 
   }
 
-  /* Root layout container */
-  final case class Layout(elements: Seq[Element]) extends Element {
+  final case class Layout[+M](elements: Seq[View[M]]) extends Container[M] {
 
-    def render: String = {
-      /* Calculate layout max width for auto-centering */
-      val layoutWidth = calculateLayoutWidth(elements)
+    override def draw(room: Room): Drawn[M] = {
+      val drawn = Sizing.share(elements, Axis.Down, room.height, 0)(room.within(room.width, _))
 
-      val resolvedElements = elements.map {
-        case AutoCentered(element) => Centered(element, layoutWidth)
-        case other                 => other
+      /* auto-centred children centre in the room this stack fills, else in its widest child */
+      if (!elements.exists(_.isInstanceOf[AutoCentered[_]])) stackDrawn(drawn)
+      else {
+        val layoutWidth = room.widthToFill.getOrElse {
+          if (drawn.nonEmpty) drawn.map(_.width).max else Dimensions.DEFAULT_RULE_WIDTH
+        }
+        stackDrawn(elements.zip(drawn).map {
+          case (_: AutoCentered[_], d) => centerDrawn(d, layoutWidth)
+          case (_, d)                  => d
+        })
       }
-
-      resolvedElements.map(_.render).mkString("\n")
-    }
-
-    private def calculateLayoutWidth(elements: Seq[Element]): Int = {
-      val widths = elements.map {
-        case AutoCentered(element) => element.width
-        case other                 => other.width
-      }
-      if (widths.nonEmpty) widths.max else Dimensions.DEFAULT_RULE_WIDTH
     }
 
   }
+
+  final case class Overlay[+M](base: View[M], top: View[M]) extends Container[M] {
+
+    override def draw(room: Room): Drawn[M] = {
+      val b = base.draw(room)
+      val t = Sizing.crop(Some(b.width), Some(b.height), top.draw(room.unsized))
+      val dy = math.max(0, (b.height - t.height) / 2)
+      val dx = math.max(0, (b.width - t.width) / 2)
+      /* the top's rows, padded to its width, over the base's, padded to the base's */
+      val covered = math.max(0, math.min(t.height, b.height - dy))
+      val s = new Screen.Sketch(b.height).place(b, 0, 0)
+      (dy until dy + covered).foreach(i => s.blank(b.widths(i), i, b.width - b.widths(i)))
+      s.place(t, dx, dy, count = covered, padTo = t.width, padRows = covered)
+        .done(b.hits ++ moveHits(t.hits, dy, dx))
+    }
+  }
+
+  /* Draw `top` centred over `base`, for popups and dialogs. Where it covers the base, its
+   * handlers come first */
+  def overlay[M](base: View[M], top: View[M]): Overlay[M] = Overlay(base, top)
 
   /** Create a vertical layout of elements.
     *
@@ -2488,10 +2581,10 @@ package object layoutz {
     * @return
     *   a Layout containing all elements stacked vertically
     */
-  def layout(elements: Element*): Layout = Layout(elements)
+  def layout[M](elements: View[M]*): Layout[M] = Layout(elements)
 
   /* Alias for [[layout]] */
-  def vstack(elements: Element*): Layout = layout(elements: _*)
+  def vstack[M](elements: View[M]*): Layout[M] = layout(elements: _*)
 
   /** Create a titled section with default separator (=).
     *
@@ -2502,7 +2595,7 @@ package object layoutz {
     * @return
     *   a Section with title header and content
     */
-  def section(title: String)(content: Element): Section =
+  def section[M](title: String)(content: View[M]): Section[M] =
     Section(title, content)
 
   /** Create a titled section with custom separator character.
@@ -2516,7 +2609,7 @@ package object layoutz {
     * @return
     *   a Section with custom separator
     */
-  def section(title: String, glyph: String)(content: Element): Section =
+  def section[M](title: String, glyph: String)(content: View[M]): Section[M] =
     Section(title, content, glyph)
 
   /** Create a titled section with custom separator and flanking character count.
@@ -2532,9 +2625,9 @@ package object layoutz {
     * @return
     *   a Section with fully customized separator
     */
-  def section(title: String, glyph: String, flankingChars: Int)(
-      content: Element
-  ): Section = Section(title, content, glyph, flankingChars)
+  def section[M](title: String, glyph: String, flankingChars: Int)(
+      content: View[M]
+  ): Section[M] = Section(title, content, glyph, flankingChars)
 
   /** Create aligned key-value pairs.
     *
@@ -2543,15 +2636,15 @@ package object layoutz {
     * @return
     *   a KeyValue element with aligned key-value pairs
     */
-  def kv(pairs: (Element, Element)*): KeyValue = KeyValue(pairs)
+  def kv[M](pairs: (View[M], View[M])*): KeyValue[M] = KeyValue(pairs)
 
   implicit def stringPairToElementPair(p: (String, String)): (Element, Element) =
     (Text(p._1), Text(p._2))
 
-  implicit def stringElementPairToElementPair(p: (String, Element)): (Element, Element) =
+  implicit def stringElementPairToElementPair[M](p: (String, View[M])): (View[M], View[M]) =
     (Text(p._1), p._2)
 
-  implicit def elementStringPairToElementPair(p: (Element, String)): (Element, Element) =
+  implicit def elementStringPairToElementPair[M](p: (View[M], String)): (View[M], View[M]) =
     (p._1, Text(p._2))
 
   /** Create a table.
@@ -2563,7 +2656,7 @@ package object layoutz {
     * @return
     *   a Table with default single-line borders (use .border() to change)
     */
-  def table(headers: Seq[Element], rows: Seq[Seq[Element]]): Table =
+  def table[M](headers: Seq[View[M]], rows: Seq[Seq[View[M]]]): Table[M] =
     Table(headers, rows, Border.Single)
 
   /** Create a progress bar with label.
@@ -2587,7 +2680,7 @@ package object layoutz {
     * @return
     *   a StatusCard with default single-line borders (use .border() to change)
     */
-  def statusCard(label: Element, content: Element): StatusCard =
+  def statusCard[M](label: View[M], content: View[M]): StatusCard[M] =
     StatusCard(label, content, Border.Single)
 
   /** Create a bordered box with optional title.
@@ -2599,7 +2692,7 @@ package object layoutz {
     * @return
     *   a Box with default single-line borders (use .border() to change)
     */
-  def box(title: String = "")(elements: Element*): Box =
+  def box[M](title: String = "")(elements: View[M]*): Box[M] =
     Box(title, elements, Border.Single)
 
   /** Arrange elements horizontally.
@@ -2609,34 +2702,41 @@ package object layoutz {
     * @return
     *   a Row with elements arranged horizontally
     */
-  def row(elements: Element*): Row = Row(elements)
+  def row[M](elements: View[M]*): Row[M] = Row(elements)
 
-  /* Row without spacing between elements */
-  def rowTight(elements: Element*): RowTight = RowTight(elements)
+  def button[M](label: String, msg: M): View[M] =
+    Text(s" $label ").style(Style.Reverse).onClick(msg)
 
-  /* Tight row - concatenates elements horizontally without spacing */
-  def tightRow(elements: Element*): Element = new Element {
-    def render: String = {
-      if (elements.isEmpty) return ""
-      val renderedElements = elements.map(_.render.split('\n'))
+  /* Each element's text straight after the last's: only its first line follows on */
+  def rowTight[M](elements: View[M]*): RowTight[M] = RowTight(elements)
+
+  /* Side by side, line by line, with no gaps and no padding */
+  def tightRow[M](elements: View[M]*): View[M] = new Container[M] {
+    override def draw(room: Room): Drawn[M] = {
+      if (elements.isEmpty) return Drawn("")
+      val drawn = elements.map(_.draw(room.unsized))
+      val renderedElements = drawn.map(_.text.splitLines)
       val maxHeight = renderedElements.map(_.length).max
+      def lineAt(lines: Array[String], i: Int) = if (i < lines.length) lines(i) else ""
 
-      (0 until maxHeight)
+      val text = (0 until maxHeight)
         .map { lineIndex =>
-          renderedElements
-            .map { lines =>
-              if (lineIndex < lines.length) lines(lineIndex) else ""
-            }
-            .mkString("")
+          renderedElements.map(lineAt(_, lineIndex)).mkString("")
         }
         .mkString("\n")
+      /* lines aren't padded, so where an element starts depends on the row */
+      val hits = drawn.indices.flatMap { i =>
+        val before = renderedElements.take(i)
+        moveHitsByLine(drawn(i).hits, 0, line => before.map(ls => realLength(lineAt(ls, line))).sum)
+      }
+      Drawn(text, hits.toList)
     }
   }
 
-  /* Tree builder that can act as both leaf and branch creator */
+  /* A leaf as it is; applied to children, a branch */
   case class TreeBuilder(name: String) extends TreeNode {
     def apply(children: TreeNode*): TreeBranch = TreeBranch(name, children)
-    def render: String = name // Renders as just the name when used as a leaf
+    def render: String = name
   }
 
   /** Create a tree node.
@@ -2650,55 +2750,49 @@ package object layoutz {
     */
   def tree(name: String): TreeBuilder = TreeBuilder(name)
 
-  /* Single line break */
   def br: LineBreak.type = LineBreak
 
-  /* Multiple line breaks */
   def br(n: Int): Element =
     if (n <= 0) Text("")
     else if (n == 1) LineBreak
     else Layout(List.fill(n)(LineBreak))
 
-  /* Single space */
   def space: Element = Text(" ")
 
-  /* Spaces (default: 1) */
   def space(n: Int = 1): Element =
     if (n <= 0) Text("")
     else Text(" " * n)
 
-  /* Add padding around an element */
-  final case class Padded(element: Element, padding: Int) extends Element {
+  final case class Padded[+M](element: View[M], padding: Int) extends Container[M] {
 
-    def render: String = {
-      val content = element.render
-      val lines = content.split('\n')
-      val paddedLines =
-        lines.map(line => (" " * padding) + line + (" " * padding))
-      val emptyLine = " " * (paddedLines.headOption.map(_.length).getOrElse(0))
-
-      (Seq.fill(padding)(emptyLine) ++ paddedLines ++ Seq.fill(padding)(
-        emptyLine
-      )).mkString("\n")
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room.shrink(2 * padding, 2 * padding))
+      val n = d.lineCount
+      /* blank lines as wide as the first padded one */
+      val w = if (n > 0) d.widths(0) + 2 * padding else 0
+      val s = new Screen.Sketch(n + 2 * padding)
+        .blank(0, 0, w, padding)
+        .blank(0, padding, padding, n)
+        .place(d, padding, padding, count = n)
+      (0 until n).foreach(i => s.blank(padding + d.widths(i), padding + i, padding))
+      s.blank(0, padding + n, w, padding).done(moveHits(d.hits, padding, padding))
     }
 
   }
 
-  /* Add padding around an element */
-  def pad(padding: Int)(element: Element): Padded = Padded(element, padding)
+  def pad[M](padding: Int)(element: View[M]): Padded[M] = Padded(element, padding)
 
-  /* Truncate text with ellipsis if it exceeds max width */
-  final case class Truncated(
-      element: Element,
+  final case class Truncated[+M](
+      element: View[M],
       maxWidth: Int,
       ellipsis: String = "..."
-  ) extends Element {
+  ) extends Container[M] {
 
-    def render: String = {
-      val content = element.render
-      val lines = content.split('\n')
+    override def draw(room: Room): Drawn[M] = {
+      val d = element.draw(room.unsized)
+      val lines = d.text.splitLines
 
-      lines
+      val text = lines
         .map { line =>
           val visibleLength = realLength(line)
           if (visibleLength <= maxWidth) line
@@ -2706,39 +2800,43 @@ package object layoutz {
             val truncateAt = maxWidth - ellipsis.length
             if (truncateAt <= 0) ellipsis.take(maxWidth)
             else {
-              /* ANSI escapes would break mid-truncation, strip first */
+              /* an escape cut through would break, so they're stripped first */
               val stripped = stripAnsiCodes(line)
               stripped.take(truncateAt) + ellipsis
             }
           }
         }
         .mkString("\n")
+      /* nothing past the cut is on screen */
+      val clipped = d.hits.collect {
+        case (r, h) if r.left < maxWidth =>
+          (r.copy(width = math.min(r.width, maxWidth - r.left)), h)
+      }
+      Drawn(text, clipped)
     }
 
   }
 
-  /* Truncate element if too wide */
-  def truncate(maxWidth: Int, ellipsis: String = "...")(
-      element: Element
-  ): Truncated =
+  def truncate[M](maxWidth: Int, ellipsis: String = "...")(
+      element: View[M]
+  ): Truncated[M] =
     Truncated(element, maxWidth, ellipsis)
 
-  /* Empty element - renders nothing (useful for conditional layouts) */
   case object Empty extends Element {
     def render: String = ""
   }
 
-  /* Vertical separator line */
   final case class VerticalRule(char: String = "│", lineCount: Int)
       extends Element {
     def render: String = (char + "\n") * math.max(1, lineCount - 1) + char
+
+    override def draw(room: Room): Drawn[Nothing] =
+      Drawn(room.heightToFill.fold(render)(h => copy(lineCount = h).render))
   }
 
-  /* Create vertical separator */
   def vr(lineCount: Int, char: String = "│"): VerticalRule =
     VerticalRule(char, lineCount)
 
-  /* Empty element for conditional rendering */
   def empty: Empty.type = Empty
 
   /** Create a fluent horizontal rule builder. Use .width() and .char() to customize.
@@ -2748,7 +2846,6 @@ package object layoutz {
     */
   def hr: HorizontalRuleBuilder = HorizontalRuleBuilder()
 
-  /* Interactive text input field */
   def textInput(
       label: String,
       value: String = "",
@@ -2756,7 +2853,6 @@ package object layoutz {
       active: Boolean = false
   ): TextInput = TextInput(label, value, placeholder, active)
 
-  /* Single choice selector - pick one option from a list */
   def singleChoice(
       label: String,
       options: Seq[String],
@@ -2764,7 +2860,6 @@ package object layoutz {
       active: Boolean = false
   ): SingleChoice = SingleChoice(label, options, selected, active)
 
-  /* Multi choice selector - pick multiple options from a list */
   def multiChoice(
       label: String,
       options: Seq[String],
@@ -2773,23 +2868,19 @@ package object layoutz {
       active: Boolean = false
   ): MultiChoice = MultiChoice(label, options, selected, cursor, active)
 
-  /* Form builder - combines multiple input fields */
-  def form(
+  def form[M](
       title: String,
-      fields: Element*
-  ): Form = Form(title, fields)
+      fields: View[M]*
+  ): Form[M] = Form(title, fields)
 
-  /* Animated loading spinner */
   def spinner(
       label: String = "",
       frame: Int = 0,
       style: SpinnerStyle = SpinnerStyle.Dots
   ): Spinner = Spinner(label, frame, style)
 
-  /* Arrange elements in columns with spacing */
-  def columns(elements: Element*): Columns = Columns(elements)
+  def columns[M](elements: View[M]*): Columns[M] = Columns(elements)
 
-  /* Horizontal bar chart */
   def chart(data: (Element, Double)*): Chart = Chart(data)
 
   /** Create a decorative banner.
@@ -2799,81 +2890,72 @@ package object layoutz {
     * @return
     *   a Banner with default double-line borders (use .border() to change)
     */
-  def banner(content: Element): Banner = Banner(content, Border.Double)
+  def banner[M](content: View[M]): Banner[M] = Banner(content, Border.Double)
 
   /** Create an empty banner.
     *
     * @return
     *   an empty Banner with default double-line borders (use .border() to change)
     */
-  def banner(): Banner = Banner(Text(""), Border.Double)
+  def banner(): Banner[Nothing] = Banner(Text(""), Border.Double)
 
-  // ─────────────────────────────── Text Formatting ───────────────────────────────
+  /* ---- Text Formatting ---- */
 
-  /* Add underline to an element */
-  def underline(
+  def underline[M](
       char: Element = Text("─"),
       color: Color = Color.NoColor
-  )(element: Element): Underline =
+  )(element: View[M]): Underline[M] =
     Underline(element, char.render, if (color == Color.NoColor) None else Some(color))
 
   @deprecated("Use underline(char, color) instead", "0.6.0")
-  def underlineColored(char: Element, color: Color)(element: Element): Underline =
+  def underlineColored[M](char: Element, color: Color)(element: View[M]): Underline[M] =
     underline(char, color)(element)
 
-  def style(s: Style)(element: Element): Styled = Styled(s, element)
+  def style[M](s: Style)(element: View[M]): Styled[M] = Styled(s, element)
 
-  /* Ordered (numbered) list */
-  def ol(items: Element*): OrderedList = OrderedList(items)
+  def ol[M](items: View[M]*): OrderedList[M] = OrderedList(items)
 
-  /* Unordered (bulleted) list with default bullets */
-  def ul(items: Element*): UnorderedList = UnorderedList(items)
+  def ul[M](items: View[M]*): UnorderedList[M] = UnorderedList(items)
 
-  /* Unordered list with custom bullet character */
-  def ul(bullet: String)(items: Element*): UnorderedList =
+  def ul[M](bullet: String)(items: View[M]*): UnorderedList[M] =
     UnorderedList(items, bullet)
 
-  // ─────────────────────────────── Alignment ───────────────────────────────
+  /* ---- Alignment ---- */
 
-  /* Center-align element within specified width */
-  def center(element: Element, width: Int): Centered = Centered(element, width)
+  def center[M](element: View[M], width: Int): Centered[M] = Centered(element, width)
 
-  /* Auto-center element within layout context */
-  def center(element: Element): AutoCentered = AutoCentered(element)
+  /* Centred in the width its parent lays it out in */
+  def center[M](element: View[M]): AutoCentered[M] = AutoCentered(element)
 
-  /* Left-align element within specified width */
-  def leftAlign(element: Element, width: Int): LeftAligned =
+  def leftAlign[M](element: View[M], width: Int): LeftAligned[M] =
     LeftAligned(element, width)
 
-  /* Right-align element within specified width */
-  def rightAlign(element: Element, width: Int): RightAligned =
+  def rightAlign[M](element: View[M], width: Int): RightAligned[M] =
     RightAligned(element, width)
 
-  /* Wrap text at word boundaries within specified width */
-  def wrap(element: Element, width: Int): Wrapped = Wrapped(element, width)
+  def wrap[M](element: View[M], width: Int): Wrapped[M] = Wrapped(element, width)
 
-  /* Justify text to exact width by distributing spaces */
-  def justify(element: Element, width: Int): Justified =
+  /* Spaces spread so every line but the last fills `width` */
+  def justify[M](element: View[M], width: Int): Justified[M] =
     Justified(element, width)
 
-  /* Justify all lines including the last line */
-  def justifyAll(element: Element, width: Int): Justified =
+  /* As justify, the last line too */
+  def justifyAll[M](element: View[M], width: Int): Justified[M] =
     Justified(
       element,
       width,
       justifyLastLine = true
     )
 
-  // ─────────────────────────────── Margins ───────────────────────────────
+  /* ---- Margins ---- */
 
-  /* Add a prefix margin to elements */
-  def margin(prefix: Element)(elements: Element*): Margin =
+  def margin[M](prefix: Element)(elements: View[M]*): Margin[M] =
     Margin(prefix.render, elements, None)
 
-  def marginColor(prefix: Element, color: Color)(elements: Element*): Margin =
+  def marginColor[M](prefix: Element, color: Color)(elements: View[M]*): Margin[M] =
     Margin(prefix.render, elements, Some(color))
 
-  // ─────────────────────────────── Implicits ───────────────────────────────
+  /* ---- Implicits ---- */
 
   /** Automatic conversion from String to Text element. Allows using strings directly wherever
     * Elements are expected.
@@ -2895,5 +2977,9 @@ package object layoutz {
     */
   implicit def stringSeqToElementSeq(strings: Seq[String]): Seq[Element] =
     strings.map(Text(_))
+
+  /* Scala 2 won't convert inside nested Seqs once `table` is generic in its message type */
+  implicit def stringRowsToElementRows(rows: Seq[Seq[String]]): Seq[Seq[Element]] =
+    rows.map(_.map(Text(_)))
 
 }

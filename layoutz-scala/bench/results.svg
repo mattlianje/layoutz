@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="912" height="588" viewBox="0 0 912 588" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">
+<style>
+  .title { font-size: 15px; font-weight: 600; fill: #0b0b0b }
+  .heading { font-weight: 600; fill: #0b0b0b }
+  .name { fill: #0b0b0b }
+  .muted { fill: #52514e }
+  .axis { stroke: #c3c2b7; stroke-width: 1 }
+  .s1 { fill: #2a78d6 } .s2 { fill: #eb6834 } .s3 { fill: #1baf7a } .s4 { fill: #6250d6 } .s5 { fill: #8a8984 }
+  @media (prefers-color-scheme: dark) {
+    .title, .heading, .name { fill: #f0efec }
+    .muted { fill: #c3c2b7 }
+    .axis { stroke: #52514e }
+    .s1 { fill: #3987e5 } .s2 { fill: #d95926 } .s3 { fill: #199e70 } .s4 { fill: #9085e9 } .s5 { fill: #a3a29d }
+  }
+</style>
+<text class="title" x="0" y="18">layoutz vs jline vs bubbletea vs ratatui (lower is better)</text>
+<text class="muted" x="0" y="38">Dashboard on a 200x60 terminal: 40-row table, 15 bars, 20-line log</text>
+<text class="muted" x="0" y="56">2026-12-21 on Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz (8 threads), Linux 5.15.0-56-generic</text>
+<text class="heading" x="0" y="96">render, ms per frame</text>
+<line class="axis" x1="128" y1="106" x2="128" y2="230"/>
+<text class="name" x="0" y="122">layoutz JVM 17</text>
+<rect class="s1" x="128" y="110" width="10" height="16" rx="3"/>
+<text class="muted" x="144" y="122">0.09 ms</text>
+<text class="name" x="0" y="146">layoutz Native</text>
+<rect class="s2" x="128" y="134" width="15" height="16" rx="3"/>
+<text class="muted" x="149" y="146">0.14 ms</text>
+<text class="name" x="0" y="170">jline 3.30.6</text>
+<rect class="s3" x="128" y="158" width="14" height="16" rx="3"/>
+<text class="muted" x="148" y="170">0.14 ms</text>
+<text class="name" x="0" y="194">bubbletea v2.1.1</text>
+<rect class="s4" x="128" y="182" width="192" height="16" rx="3"/>
+<text class="muted" x="326" y="194">1.87 ms</text>
+<text class="name" x="0" y="218">ratatui v0.30.2</text>
+<rect class="s5" x="128" y="206" width="20" height="16" rx="3"/>
+<text class="muted" x="154" y="218">0.19 ms</text>
+<text class="heading" x="472" y="96">idle CPU, % of one core</text>
+<line class="axis" x1="600" y1="106" x2="600" y2="230"/>
+<text class="name" x="472" y="122">layoutz JVM 17</text>
+<rect class="s1" x="600" y="110" width="27" height="16" rx="3"/>
+<text class="muted" x="633" y="122">0.2%</text>
+<text class="name" x="472" y="146">layoutz Native</text>
+<rect class="s2" x="600" y="134" width="2" height="16" rx="3"/>
+<text class="muted" x="608" y="146">0.0%</text>
+<text class="name" x="472" y="170">jline 3.30.6</text>
+<rect class="s3" x="600" y="158" width="55" height="16" rx="3"/>
+<text class="muted" x="661" y="170">0.4%</text>
+<text class="name" x="472" y="194">bubbletea v2.1.1</text>
+<rect class="s4" x="600" y="182" width="192" height="16" rx="3"/>
+<text class="muted" x="798" y="194">1.4%</text>
+<text class="name" x="472" y="218">ratatui v0.30.2</text>
+<rect class="s5" x="600" y="206" width="2" height="16" rx="3"/>
+<text class="muted" x="608" y="218">0.0%</text>
+<text class="heading" x="0" y="264">keypress -&gt; screen, ms (p50)</text>
+<line class="axis" x1="128" y1="274" x2="128" y2="398"/>
+<text class="name" x="0" y="290">layoutz JVM 17</text>
+<rect class="s1" x="128" y="278" width="18" height="16" rx="3"/>
+<text class="muted" x="152" y="290">2.7 ms (p90 3.0)</text>
+<text class="name" x="0" y="314">layoutz Native</text>
+<rect class="s2" x="128" y="302" width="14" height="16" rx="3"/>
+<text class="muted" x="148" y="314">2.0 ms (p90 2.2)</text>
+<text class="name" x="0" y="338">jline 3.30.6</text>
+<rect class="s3" x="128" y="326" width="18" height="16" rx="3"/>
+<text class="muted" x="152" y="338">2.7 ms (p90 2.9)</text>
+<text class="name" x="0" y="362">bubbletea v2.1.1</text>
+<rect class="s4" x="128" y="350" width="192" height="16" rx="3"/>
+<text class="muted" x="326" y="362">28.4 ms (p90 36.2)</text>
+<text class="name" x="0" y="386">ratatui v0.30.2</text>
+<rect class="s5" x="128" y="374" width="14" height="16" rx="3"/>
+<text class="muted" x="148" y="386">2.1 ms (p90 2.3)</text>
+<text class="heading" x="472" y="264">busy CPU, % of one core</text>
+<line class="axis" x1="600" y1="274" x2="600" y2="398"/>
+<text class="name" x="472" y="290">layoutz JVM 17</text>
+<rect class="s1" x="600" y="278" width="32" height="16" rx="3"/>
+<text class="muted" x="638" y="290">11.8%</text>
+<text class="name" x="472" y="314">layoutz Native</text>
+<rect class="s2" x="600" y="302" width="25" height="16" rx="3"/>
+<text class="muted" x="631" y="314">9.2%</text>
+<text class="name" x="472" y="338">jline 3.30.6</text>
+<rect class="s3" x="600" y="326" width="30" height="16" rx="3"/>
+<text class="muted" x="636" y="338">11.0%</text>
+<text class="name" x="472" y="362">bubbletea v2.1.1</text>
+<rect class="s4" x="600" y="350" width="192" height="16" rx="3"/>
+<text class="muted" x="798" y="362">70.0%</text>
+<text class="name" x="472" y="386">ratatui v0.30.2</text>
+<rect class="s5" x="600" y="374" width="59" height="16" rx="3"/>
+<text class="muted" x="665" y="386">21.6%</text>
+<text class="heading" x="0" y="432">busy output, KiB/s</text>
+<line class="axis" x1="128" y1="442" x2="128" y2="566"/>
+<text class="name" x="0" y="458">layoutz JVM 17</text>
+<rect class="s1" x="128" y="446" width="69" height="16" rx="3"/>
+<text class="muted" x="203" y="458">104 KiB/s</text>
+<text class="name" x="0" y="482">layoutz Native</text>
+<rect class="s2" x="128" y="470" width="70" height="16" rx="3"/>
+<text class="muted" x="204" y="482">104 KiB/s</text>
+<text class="name" x="0" y="506">jline 3.30.6</text>
+<rect class="s3" x="128" y="494" width="192" height="16" rx="3"/>
+<text class="muted" x="326" y="506">287 KiB/s</text>
+<text class="name" x="0" y="530">bubbletea v2.1.1</text>
+<rect class="s4" x="128" y="518" width="96" height="16" rx="3"/>
+<text class="muted" x="230" y="530">143 KiB/s</text>
+<text class="name" x="0" y="554">ratatui v0.30.2</text>
+<rect class="s5" x="128" y="542" width="131" height="16" rx="3"/>
+<text class="muted" x="265" y="554">196 KiB/s</text>
+<text class="heading" x="472" y="432">memory, MiB (busy peak)</text>
+<line class="axis" x1="600" y1="442" x2="600" y2="566"/>
+<text class="name" x="472" y="458">layoutz JVM 17</text>
+<rect class="s1" x="600" y="446" width="140" height="16" rx="3"/>
+<text class="muted" x="746" y="458">159.0 MiB</text>
+<text class="name" x="472" y="482">layoutz Native</text>
+<rect class="s2" x="600" y="470" width="25" height="16" rx="3"/>
+<text class="muted" x="631" y="482">28.4 MiB</text>
+<text class="name" x="472" y="506">jline 3.30.6</text>
+<rect class="s3" x="600" y="494" width="192" height="16" rx="3"/>
+<text class="muted" x="798" y="506">217.9 MiB</text>
+<text class="name" x="472" y="530">bubbletea v2.1.1</text>
+<rect class="s4" x="600" y="518" width="16" height="16" rx="3"/>
+<text class="muted" x="622" y="530">18.4 MiB</text>
+<text class="name" x="472" y="554">ratatui v0.30.2</text>
+<rect class="s5" x="600" y="542" width="3" height="16" rx="3"/>
+<text class="muted" x="609" y="554">3.6 MiB</text>
+</svg>

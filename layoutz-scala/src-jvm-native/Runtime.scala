@@ -4,25 +4,36 @@ import scala.concurrent.{Future, ExecutionContext}
 import scala.io.Source
 import scala.util.Try
 import java.io.{PrintWriter, File}
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 
-sealed trait Key
-object Key {
-  final case class Char(c: scala.Char) extends Key
-  final case class Ctrl(c: scala.Char) extends Key
-  final case class Unknown(code: Int) extends Key
-  case object Enter extends Key
-  case object Escape extends Key
-  case object Tab extends Key
-  case object Backspace extends Key
-  case object Delete extends Key
-  case object Up extends Key
-  case object Down extends Key
-  case object Left extends Key
-  case object Right extends Key
-  case object Home extends Key
-  case object End extends Key
-  case object PageUp extends Key
-  case object PageDown extends Key
+/* row and col are 0-based */
+final case class MouseEvent(button: Int, row: Int, col: Int, press: Boolean) {
+  import MouseEvent._
+
+  def isWheel: Boolean = (button & Wheel) != 0
+
+  def wheelDelta: Int = if ((button & Which) == 0) -1 else 1
+
+  def isLeftPress: Boolean = press && (button & (Which | Modifiers | Motion | Wheel)) == 0
+}
+
+object MouseEvent {
+  /* The button code's bits: which button (left 0, middle 1, right 2; for the wheel, up 0 and down
+   * 1), then shift, meta and ctrl, then motion, then the wheel */
+  private val Which = 3
+  private val Modifiers = 4 | 8 | 16
+  private val Motion = 32
+  private val Wheel = 64
+}
+
+sealed trait InputEvent
+object InputEvent {
+  final case class KeyIn(key: Key) extends InputEvent
+  final case class Mouse(event: MouseEvent) extends InputEvent
+
+  /* the reply to Ansi.SIZE_PROBE */
+  final case class Size(rows: Int, cols: Int) extends InputEvent
 }
 
 /** Commands represent side effects to execute. Commands don't execute immediately, but are returned
@@ -89,6 +100,7 @@ object Cmd {
   def showCursor: Cmd[Nothing] = CmdShowCursor
   def hideCursor: Cmd[Nothing] = CmdHideCursor
   def setTitle(title: String): Cmd[Nothing] = CmdSetTitle(title)
+  def focus(name: String): Cmd[Nothing] = CmdFocus(name)
 }
 
 private case object CmdNone extends Cmd[Nothing]
@@ -148,6 +160,7 @@ private case class CmdAfterMs[Msg](delayMs: Long, msg: Msg) extends Cmd[Msg]
 private case object CmdShowCursor extends Cmd[Nothing]
 private case object CmdHideCursor extends Cmd[Nothing]
 private case class CmdSetTitle(title: String) extends Cmd[Nothing]
+private case class CmdFocus(name: String) extends Cmd[Nothing]
 
 /** Subscriptions represent ongoing event sources. They declare what events your app is interested
   * in based on the current state.
@@ -158,11 +171,16 @@ object Sub {
   def none[Msg]: Sub[Msg] = SubNone
   def onKeyPress[Msg](handler: Key => Option[Msg]): Sub[Msg] = OnKeyPress(handler)
   def batch[Msg](subs: Sub[Msg]*): Sub[Msg] = SubBatch(subs.toList)
+  /* The name of the focusable that just got focus */
+  def onFocus[Msg](f: String => Msg): Sub[Msg] = OnFocus(f)
 
   object time {
     def everyMs[Msg](intervalMs: Long, msg: Msg): Sub[Msg] = OnTimeEveryMs(intervalMs, () => msg)
     def everyDynamicMs[Msg](intervalMs: Long, msgGenerator: () => Msg): Sub[Msg] =
       OnTimeEveryMs(intervalMs, msgGenerator)
+    /* Every frame, with its time in seconds, for animation. The first comes as soon as it's
+     * subscribed; drop it once things are still, and an idle app stops waking up */
+    def everyFrame[Msg](f: Double => Msg): Sub[Msg] = OnFrame(f)
   }
 
   object file {
@@ -184,6 +202,9 @@ private case object SubNone extends Sub[Nothing]
 
 private case class OnKeyPress[Msg](handler: Key => Option[Msg])
     extends Sub[Msg]
+
+private case class OnFocus[Msg](f: String => Msg) extends Sub[Msg]
+private case class OnFrame[Msg](f: Double => Msg) extends Sub[Msg]
 
 private case class OnTimeEveryMs[Msg](intervalMs: Long, msgGenerator: () => Msg)
     extends Sub[Msg]
@@ -234,6 +255,9 @@ trait Terminal {
   def readInputNonBlocking(): Option[Int]
   def close(): Unit
   def terminalWidth(): Int
+
+  /* (rows, cols); rows are 0 when unknown, and then nothing is cut to fit */
+  def terminalSize(): (Int, Int) = (0, terminalWidth())
 }
 
 sealed trait RuntimeError
@@ -261,8 +285,12 @@ class SttyTerminal private () extends Terminal {
   def clearScrollback(): Unit = esc("3J", "2J", "H")
   def hideCursor(): Unit = esc("?25l")
   def showCursor(): Unit = esc("?25h")
-  def write(text: String): Unit = System.out.print(text)
-  def writeLine(text: String): Unit = System.out.println(text)
+  /* One write per call, as UTF-8: a frame reaches the terminal whole, not a line at a time */
+  def write(text: String): Unit = {
+    val bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+    System.out.write(bytes, 0, bytes.length)
+  }
+  def writeLine(text: String): Unit = write(text + "\n")
   def flush(): Unit = System.out.flush()
   def readInput(): Int = System.in.read()
 
@@ -272,13 +300,12 @@ class SttyTerminal private () extends Terminal {
 
   def close(): Unit = exitRawMode()
 
-  /** Terminal width via an ANSI cursor-position report — no subprocess. Park the cursor far past
-    * the right edge, ask where it actually landed, and read back `ESC [ rows ; cols R`. Falls back
-    * to 80 on timeout/parse failure. Must be called while raw mode is active and nothing else is
-    * reading stdin (otherwise the reply gets consumed as keystrokes).
-    */
-  def terminalWidth(): Int = {
-    write(Ansi.ESC + "7" + Ansi.CSI + "999;999H" + Ansi.CSI + "6n" + Ansi.ESC + "8")
+  def terminalWidth(): Int = terminalSize()._2
+
+  /* From a cursor-position report, so no subprocess. Raw mode must be on and nothing else reading
+   * stdin, or the reply is read as keys. Falls back to (0, 80). */
+  override def terminalSize(): (Int, Int) = {
+    write(Ansi.SIZE_PROBE)
     flush()
     val deadline = System.currentTimeMillis() + 100
     val sb = new StringBuilder
@@ -290,19 +317,19 @@ class SttyTerminal private () extends Terminal {
         case None      => Thread.sleep(2)
       }
     val resp = sb.toString
-    val semi = resp.lastIndexOf(';')
-    if (semi >= 0) Try(resp.substring(semi + 1).trim.toInt).getOrElse(80) else 80
+    resp.substring(resp.lastIndexOf('[') + 1).split(';').map(_.trim.toIntOption) match {
+      case Array(Some(rows), Some(cols)) => (rows, cols)
+      case _                             => (0, 80)
+    }
   }
 
   private def esc(codes: String*): Unit = {
-    codes.foreach(c => System.out.print(Ansi.CSI + c))
-    System.out.flush()
+    write(codes.map(Ansi.CSI + _).mkString)
+    flush()
   }
 
-  /* Raw-mode toggling still needs the tty's canonical/echo flags, which the
-   * JVM can't reach without JNI — so stty stays here (stderr silenced so a
-   * teardown race can't spill "tcsetattr: Input/output error" to the shell).
-   */
+  /* The JVM can't set the tty's echo and line flags without JNI, so raw mode goes through stty.
+   * Its stderr is dropped so a race at exit can't print "tcsetattr: Input/output error" */
   private def stty(args: String): String = {
     import scala.sys.process._
     try Seq("sh", "-c", s"stty $args < /dev/tty 2>/dev/null").!!
@@ -328,44 +355,106 @@ object SttyTerminal {
 }
 
 object KeyParser {
+  import InputEvent.KeyIn
 
-  def parse(input: Int, terminal: Terminal): Key = input match {
+  private val UnknownEscape = KeyIn(Key.Unknown(27))
+
+  /* Mouse reports and size replies read as Key.Unknown */
+  def parse(input: Int, terminal: Terminal): Key = parseInput(input, terminal) match {
+    case KeyIn(key) => key
+    case _          => UnknownEscape.key
+  }
+
+  def parseInput(input: Int, terminal: Terminal): InputEvent = input match {
+    case 27 => parseEscape(terminal)
+    case c  => KeyIn(parseByte(c))
+  }
+
+  private def parseByte(input: Int): Key = input match {
     case '\n' | '\r'              => Key.Enter
     case '\t'                     => Key.Tab
-    case 27                       => parseEscape(terminal)
     case 8 | 127                  => Key.Backspace
     case c if c >= 32 && c <= 126 => Key.Char(c.toChar)
     case c if c >= 1 && c <= 26   => Key.Ctrl((c + 64).toChar)
     case c                        => Key.Unknown(c)
   }
 
-  private def parseEscape(terminal: Terminal): Key =
-    try {
-      Thread.sleep(5)
-      terminal.readInputNonBlocking() match {
-        case Some('[') =>
-          Thread.sleep(5)
-          terminal.readInputNonBlocking() match {
-            case Some('A') => Key.Up
-            case Some('B') => Key.Down
-            case Some('C') => Key.Right
-            case Some('D') => Key.Left
-            case Some('H') => Key.Home
-            case Some('F') => Key.End
-            case Some('5') => consumeTilde(terminal); Key.PageUp
-            case Some('6') => consumeTilde(terminal); Key.PageDown
-            case Some('3') => consumeTilde(terminal); Key.Delete
-            case _         => Key.Escape
-          }
-        case _ => Key.Escape
-      }
-    } catch { case _: Exception => Key.Escape }
-
-  private def consumeTilde(terminal: Terminal): Unit = {
-    Thread.sleep(5)
-    terminal.readInputNonBlocking() // consume the '~'
+  private def nextByte(terminal: Terminal, timeoutMs: Int = 25): Option[Int] = {
+    val deadline = System.nanoTime() + timeoutMs * 1000000L
+    var b = terminal.readInputNonBlocking()
+    while (b.isEmpty && System.nanoTime() < deadline) {
+      Thread.sleep(1)
+      b = terminal.readInputNonBlocking()
+    }
+    b
   }
 
+  /* A lone ESC is told apart from a sequence only by nothing following it */
+  private def parseEscape(terminal: Terminal): InputEvent =
+    try
+      nextByte(terminal) match {
+        case Some('[') => parseCsi(terminal)
+        case Some('O') => /* SS3: arrows in application cursor mode */
+          KeyIn(nextByte(terminal).flatMap(b => cursorKey(b.toChar)).getOrElse(Key.Escape))
+        case _ => KeyIn(Key.Escape)
+      }
+    catch { case _: Exception => KeyIn(Key.Escape) }
+
+  private def cursorKey(c: Char): Option[Key] = c match {
+    case 'A' => Some(Key.Up)
+    case 'B' => Some(Key.Down)
+    case 'C' => Some(Key.Right)
+    case 'D' => Some(Key.Left)
+    case 'H' => Some(Key.Home)
+    case 'F' => Some(Key.End)
+    case _   => None
+  }
+
+  private def parseCsi(terminal: Terminal): InputEvent =
+    nextByte(terminal) match {
+      case Some('<') => parseSgrMouse(terminal)
+      case first =>
+        val params = new StringBuilder
+        var b = first
+        while (b.exists(c => c < '@' || c > '~')) {
+          params += b.get.toChar
+          b = nextByte(terminal)
+        }
+        b.fold[InputEvent](KeyIn(Key.Escape))(end => csi(end.toChar, params.toString))
+    }
+
+  /* Modifiers (`1;5A`) are read past: Ctrl-Up is still Up */
+  private def csi(end: Char, params: String): InputEvent = (end, params.split(';')) match {
+    case ('~', ps) =>
+      ps(0) match {
+        case "1" | "7" => KeyIn(Key.Home)
+        case "4" | "8" => KeyIn(Key.End)
+        case "3"       => KeyIn(Key.Delete)
+        case "5"       => KeyIn(Key.PageUp)
+        case "6"       => KeyIn(Key.PageDown)
+        case _         => UnknownEscape
+      }
+    case ('Z', _) => KeyIn(Key.ShiftTab)
+    case ('R', Array(r, c)) =>
+      (for { rows <- r.toIntOption; cols <- c.toIntOption } yield InputEvent.Size(rows, cols))
+        .getOrElse(UnknownEscape)
+    case _ => cursorKey(end).fold[InputEvent](UnknownEscape)(KeyIn(_))
+  }
+
+  /* ESC [ < button ; col ; row, then M on press or m on release; col and row from 1 */
+  private def parseSgrMouse(terminal: Terminal): InputEvent = {
+    val params = new StringBuilder
+    var b = nextByte(terminal)
+    while (b.exists(c => c != 'M' && c != 'm')) {
+      params += b.get.toChar
+      b = nextByte(terminal)
+    }
+    (b, params.toString.split(';').map(_.toIntOption)) match {
+      case (Some(end), Array(Some(button), Some(col), Some(row))) =>
+        InputEvent.Mouse(MouseEvent(button, row - 1, col - 1, press = end == 'M'))
+      case _ => UnknownEscape
+    }
+  }
 }
 
 object input {
@@ -429,13 +518,13 @@ trait LayoutzApp[State, Message] {
   def init: (State, Cmd[Message])
   def update(msg: Message, state: State): (State, Cmd[Message])
   def subscriptions(state: State): Sub[Message]
-  def view(state: State): Element
+  def view(state: State): View[Message]
 
   def run: Unit = run()
 
   def run(
       tickIntervalMs: Long = 100,
-      renderIntervalMs: Long = 50,
+      renderIntervalMs: Long = 16,
       quitKey: Key = Key.Ctrl('Q'),
       showQuitMessage: Boolean = false,
       quitMessage: String = "Press Ctrl+Q to quit",
@@ -481,6 +570,12 @@ private[layoutz] object LayoutzRuntime {
       case None => Left(TerminalError("Failed to initialize terminal"))
     }
 
+  /* Three threads, because each waits on something different: input blocks reading the tty,
+   * render sleeps until the model changes, ticks sleep until a subscription is due. They share the
+   * model under stateLock and the terminal under outputLock.
+   *
+   * Keys don't draw as they come: they can arrive faster than frames, so render takes the latest
+   * model and skips the ones in between. */
   private class RuntimeInstance[State, Message](
       app: LayoutzApp[State, Message],
       config: RuntimeConfig,
@@ -491,27 +586,81 @@ private[layoutz] object LayoutzRuntime {
     @volatile private var shouldContinue = true
     private val stateLock = new Object()
 
-    /* Width is sampled once at startup (before the input thread runs, so the
-     * cursor-position reply isn't swallowed as keystrokes) and reused for the
-     * lifetime of the app, mirroring the Haskell runtime.
-     */
-    @volatile private var cachedWidth = 80
+    /* Full screen draws on the alternate screen and diffs cell by cell; inline rewrites its rows
+     * under whatever was printed before it */
+    private val fullScreen = config.clearOnStart
 
-    /* Restore the terminal if the JVM dies before normal cleanup runs:
-     * Ctrl+C / SIGINT (raw mode leaves signals enabled), kill, or an
-     * uncaught error. Without this the cursor stays hidden and the tty
-     * stays in raw mode after the process exits.
-     */
+    /* Read before the input thread starts, then from its replies to the probe sent on resize */
+    @volatile private var termRows = 0
+    @volatile private var termCols = 80
+    private val resized = new AtomicBoolean(false)
+
+    /* The render thread waits on `wake` until `dirty`; the tick thread on `tickWake` until its
+     * next deadline or a model change */
+    private val wake = new Object()
+    private var dirty = true /* guarded by wake */
+    private val tickWake = new Object()
+    @volatile private var modelVersion = 0L
+
+    /* Held by every terminal write, so frames, commands and teardown never interleave */
+    private val outputLock = new Object()
+    private val stopped = new CountDownLatch(1)
+    private val cleanedUp = new AtomicBoolean(false)
+    private var stopResize: () => Unit = () => ()
+
+    /* What was last written: its grid in full screen (and a spare one to paint the next frame
+     * into), its text and height inline */
+    private var shown: Screen.Canvas = null
+    private var spare: Screen.Canvas = null
+    private var last: Drawn[Message] = null
+    private var inlineLines = 0
+
+    /* Mouse reporting is on only while the screen has handlers, so other apps keep selection */
+    private var mouseOn = false
+
+    /* Clicks go to the frame on screen, since that's what was clicked. Keys and the wheel go to
+     * the latest frame, so in a burst each builds on the last: a viewport keeps scrolling from
+     * where it got to */
+    @volatile private var onScreen: Drawn[Message] = Drawn("")
+    @volatile private var latest: Frame = null
+
+    /* Kept on a focusable that's on screen: the first, when the focused one is gone */
+    @volatile private var focus: Option[String] = None
+
+    private def setFocus(name: String): Unit = {
+      val changed = stateLock.synchronized {
+        val was = focus
+        focus = Some(name)
+        !was.contains(name)
+      }
+      if (changed) {
+        markDirty()
+        getSubs.collect { case OnFocus(f) => f(name) }.foreach(updateState)
+      }
+    }
+
+    private def markDirty(): Unit = wake.synchronized { dirty = true; wake.notifyAll() }
+
+    private def stop(): Unit = {
+      shouldContinue = false
+      stopped.countDown()
+      wake.synchronized(wake.notifyAll())
+      tickWake.synchronized(tickWake.notifyAll())
+    }
+
+    private def output(text: String): Unit = outputLock.synchronized {
+      terminal.write(text)
+      terminal.flush()
+    }
+
+    /* Puts the terminal back if the JVM dies before cleanup (Ctrl-C, kill, an uncaught error).
+     * Otherwise the cursor stays hidden and the tty stays raw */
     private val shutdownHook = new Thread(
       () =>
         try {
-          /* Signal the loops to stop first so they don't spew read errors
-           * while we tear the terminal down. */
-          shouldContinue = false
-          if (config.clearOnExit) terminal.clearScrollback()
-          terminal.showCursor()
-          terminal.exitRawMode()
-          terminal.flush()
+          /* Stop the loops first so they don't spew read errors while we tear down */
+          stop()
+          cleanup()
         } catch { case _: Throwable => () },
       "layoutz-cleanup"
     )
@@ -527,9 +676,12 @@ private[layoutz] object LayoutzRuntime {
       inputThread.setDaemon(true)
       renderThread.start(); tickThread.start(); inputThread.start()
 
-      try while (shouldContinue) Thread.sleep(50)
+      try stopped.await()
       catch { case _: InterruptedException => () }
       finally {
+        stop()
+        /* let a frame being written finish before tearing down */
+        renderThread.join(200)
         cleanup()
         /* Hook no longer needed; ignore if a shutdown is already underway. */
         try java.lang.Runtime.getRuntime.removeShutdownHook(shutdownHook)
@@ -539,23 +691,39 @@ private[layoutz] object LayoutzRuntime {
 
     private def initialize(): Unit = {
       terminal.enterRawMode()
-      if (config.clearOnStart) terminal.clearScreen()
+      /* Raw mode is on and no other thread reads stdin yet */
+      val (rows, cols) = terminal.terminalSize()
+      termRows = rows
+      termCols = cols
+      if (fullScreen) {
+        output(Ansi.ALT_SCREEN_ON + Ansi.CURSOR_HOME + Ansi.CSI + "2J")
+        /* the input thread reads the reply */
+        stopResize = Resize.onResize(() => if (shouldContinue) output(Ansi.SIZE_PROBE))
+      }
       terminal.hideCursor()
-      /* Sample width now: raw mode is on and no other thread reads stdin yet. */
-      cachedWidth = terminal.terminalWidth()
       val (initialState, initialCmd) = app.init
       currentState = initialState
       processCommand(initialCmd)
     }
 
-    private def cleanup(): Unit = {
-      if (config.clearOnExit) terminal.clearScrollback()
-      terminal.showCursor()
-      /* Restore the tty here too so cleanup is self-contained rather than
-       * relying on the outer `finally t.close()` running afterward.
-       * exitRawMode is idempotent, so the redundant close() call is a no-op. */
-      terminal.exitRawMode()
-      terminal.flush()
+    /* Under the output lock, so the shutdown hook racing the main thread waits for it to finish
+     * rather than let the JVM exit with the terminal half restored */
+    private def cleanup(): Unit = outputLock.synchronized {
+      if (cleanedUp.compareAndSet(false, true)) {
+        stopResize()
+        val sb = new StringBuilder(Ansi.SYNC_END + Ansi.MOUSE_OFF + Ansi.RESET)
+        if (fullScreen) {
+          sb ++= Ansi.ALT_SCREEN_OFF
+          /* leaving the alternate screen takes the app with it: print the last frame back */
+          if (!config.clearOnExit && last != null) sb ++= last.text + "\n"
+        } else if (config.clearOnExit && inlineLines > 0)
+          sb ++= Ansi.cursorUp(inlineLines) + Ansi.CSI + "J"
+        terminal.write(sb.toString)
+        terminal.showCursor()
+        /* So cleanup doesn't depend on the outer `finally t.close()`. Closing twice is fine */
+        terminal.exitRawMode()
+        terminal.flush()
+      }
     }
 
     /* Command executors */
@@ -643,7 +811,7 @@ private[layoutz] object LayoutzRuntime {
 
       cmd match {
         case CmdNone        =>
-        case CmdExit        => shouldContinue = false
+        case CmdExit        => stop()
         case CmdHalt(code)  => cleanup(); System.exit(code)
         case CmdBatch(cmds) => cmds.foreach(processCommand)
         case CmdFileRead(p, f) =>
@@ -666,16 +834,25 @@ private[layoutz] object LayoutzRuntime {
         case CmdFire(effect) => Future(effect())
         case CmdAfterMs(delayMs, msg) =>
           Future { Thread.sleep(delayMs); updateState(msg) }
-        case CmdShowCursor  => terminal.showCursor(); terminal.flush()
-        case CmdHideCursor  => terminal.hideCursor(); terminal.flush()
-        case CmdSetTitle(t) => terminal.write(Ansi.setTitle(t)); terminal.flush()
+        case CmdShowCursor =>
+          outputLock.synchronized { terminal.showCursor(); terminal.flush() }
+        case CmdHideCursor =>
+          outputLock.synchronized { terminal.hideCursor(); terminal.flush() }
+        case CmdSetTitle(t) => output(Ansi.setTitle(t))
+        case CmdFocus(name) => setFocus(name)
       }
     }
 
-    private def updateState(msg: Message): Unit = stateLock.synchronized {
-      val (newState, cmd) = app.update(msg, currentState)
-      currentState = newState
-      processCommand(cmd)
+    /* Always redraw: an unchanged frame writes nothing, and a model mutated in place still shows */
+    private def updateState(msg: Message): Unit = {
+      stateLock.synchronized {
+        val (newState, cmd) = app.update(msg, currentState)
+        currentState = newState
+        modelVersion += 1
+        processCommand(cmd)
+      }
+      markDirty()
+      tickWake.synchronized(tickWake.notifyAll())
     }
 
     private def readState(): State = stateLock.synchronized(currentState)
@@ -694,158 +871,270 @@ private[layoutz] object LayoutzRuntime {
     private def getKeyPressHandler(): Option[Key => Option[Message]] =
       getSubs.collectFirst { case OnKeyPress(h) => h }
 
-    private def getTimeSubscriptions(): List[(Long, () => Message)] =
-      getSubs.collect { case OnTimeEveryMs(ms, gen) => (ms, gen) }
-
-    private def getFileWatchSubscriptions(): List[(String, Either[String, String] => Message)] =
-      getSubs.collect { case OnFileWatch(p, f) => (p, f) }
-
-    private def getHttpPollSubscriptions(): List[
-      (String, Long, Map[String, String], Either[String, String] => Message)
-    ] =
-      getSubs.collect { case OnHttpPollMs(u, ms, h, f) => (u, ms, h, f) }
-
-    private val lastTickTimes = scala.collection.mutable.Map[Long, Long]()
-
-    private val lastModifiedTimes =
-      scala.collection.mutable.Map[String, Long]()
-
-    private val lastPollTimes = scala.collection.mutable.Map[String, Long]()
-
     private val sentKittyIds = scala.collection.mutable.Set.empty[Int]
 
-    private def runRenderLoop(): Unit = {
-      var lastRenderedState: Option[String] = None
-      var lastLineCount: Int = 0
+    /* ---- Rendering ---- */
 
+    private def alignmentPad(width: Int, cols: Int): Int = config.alignment match {
+      case Alignment.Left   => 0
+      case Alignment.Center => math.max(0, (cols - width) / 2)
+      case Alignment.Right  => math.max(0, cols - width)
+    }
+
+    /* Draws when something changed, at most once per renderIntervalMs; changes in between share
+     * the next frame. A frame that wrote nothing doesn't count */
+    private def runRenderLoop(): Unit = {
+      val frameNs = math.max(1L, config.renderIntervalMs) * 1000000L
+      var due = Option.empty[Long]
+      while (shouldContinue) {
+        val frames = getSubs.collect { case OnFrame(f) => f }
+        if (frames.isEmpty) {
+          due = None
+          wake.synchronized {
+            while (!dirty && shouldContinue) wake.wait(1000)
+            dirty = false
+          }
+          if (shouldContinue) {
+            val started = System.nanoTime()
+            if (draw()) sleepNs(frameNs - (System.nanoTime() - started))
+          }
+        } else {
+          /* While animating this loop keeps the beat: each frame the app gets that frame's own
+           * time, evenly spaced, unless one ran long, and the frame is drawn once it's applied */
+          val now = System.nanoTime()
+          val t = due.filter(_ + frameNs > now).getOrElse(now)
+          sleepNs(t - now)
+          frames.foreach(f => updateState(f(t / 1e9)))
+          wake.synchronized { dirty = false }
+          draw()
+          due = Some(t + frameNs)
+        }
+      }
+    }
+
+    private def draw(): Boolean =
+      try drawFrame()
+      catch { case ex: Exception => handleRenderError(ex); false }
+
+    private def sleepNs(ns: Long): Unit =
+      if (ns > 0)
+        try Thread.sleep(ns / 1000000L, (ns % 1000000L).toInt)
+        catch { case _: InterruptedException => () }
+
+    final private class Frame(
+        val version: Long,
+        val rows: Int,
+        val cols: Int,
+        val focus: Option[String],
+        /* what goes on screen, the quit message included */
+        val drawn: Drawn[Message],
+        val indent: Int,
+        val view: Drawn[Message]
+    ) {
+      def text: String = drawn.text
+    }
+
+    private def currentFrame(): Frame = {
+      val (version, state, focused) = stateLock.synchronized((modelVersion, currentState, focus))
+      val rows = termRows
+      val cols = termCols
+      val cached = latest
+      if (
+        cached != null && cached.version == version && cached.rows == rows &&
+        cached.cols == cols && cached.focus == focused
+      ) cached
+      else {
+        val drawn = app.view(state).draw(viewRoom(rows, cols).copy(focus = focused))
+        drawn.focusOrder match {
+          case order @ (first :: _) if !focused.exists(order.contains) =>
+            setFocus(first)
+            currentFrame()
+          case _ =>
+            val withQuit =
+              if (config.showQuitMessage) Drawn[Message](drawn.text + "\n\n" + config.quitMessage)
+              else drawn
+            val indent = alignmentPad(withQuit.width, cols)
+            val view = drawn.withHits(drawn.hits.map { case (r, h) => (r.moved(0, indent), h) })
+            latest = new Frame(version, rows, cols, focused, withQuit, indent, view)
+            latest
+        }
+      }
+    }
+
+    /* Full-screen apps get the terminal, less the quit message, as room for `fill`; inline ones
+     * don't know which row they start on, so they get none */
+    private def viewRoom(rows: Int, cols: Int): Room =
+      if (!fullScreen) Room.Natural
+      else {
+        val quitLines = if (config.showQuitMessage) 2 + config.quitMessage.count(_ == '\n') else 0
+        val height = Some(rows).filter(_ > 0).map(r => math.max(0, r - quitLines))
+        Room(Some(cols).filter(_ > 0), height)
+      }
+
+    private def drawFrame(): Boolean =
+      if (fullScreen) drawFullScreen(currentFrame()) else drawInline(currentFrame())
+
+    /* Only the cells that changed, behind one cursor move per run, inside one synchronized
+     * update, in one write */
+    private def drawFullScreen(frame: Frame): Boolean = {
+      val redraw = resized.getAndSet(false)
+      /* the view paints itself into the grid: no text in between */
+      val now = Screen.frame(frame.drawn, frame.indent, frame.rows, frame.cols, spare)
+      onScreen = frame.view
+
+      val out = new java.lang.StringBuilder(Ansi.SYNC_BEGIN)
+      val wantMouse = frame.view.hits.nonEmpty
+      if (wantMouse != mouseOn) out.append(if (wantMouse) Ansi.MOUSE_ON else Ansi.MOUSE_OFF)
+      if (frame.drawn.uploads.nonEmpty)
+        out.append(KittyProtocol.dedupeTransmits(frame.drawn.uploads, sentKittyIds))
+      val before = if (redraw) {
+        out.append(Ansi.RESET).append(Ansi.CURSOR_HOME).append(Ansi.CSI).append("2J")
+        null
+      } else shown
+      Screen.diff(before, now, out)
+      last = frame.drawn
+
+      val wrote = out.length > Ansi.SYNC_BEGIN.length && outputLock.synchronized {
+        if (!shouldContinue) false
+        else {
+          terminal.write(out.append(Ansi.SYNC_END).toString)
+          terminal.flush()
+          mouseOn = wantMouse
+          true
+        }
+      }
+      /* the grid not on screen is painted over next time */
+      if (wrote) { spare = shown; shown = now }
+      else spare = now
+      wrote
+    }
+
+    /* Inline output rewrites its rows in place, and only when the text changed */
+    private def drawInline(frame: Frame): Boolean =
+      if (last != null && frame.text == last.text) false
+      else {
+        val lines = KittyProtocol.dedupeTransmits(frame.text, sentKittyIds).allLines
+        val pad = " " * frame.indent
+        val sb = new StringBuilder(Ansi.SYNC_BEGIN)
+        if (inlineLines > 0) sb ++= Ansi.cursorUp(inlineLines)
+        lines.foreach(line => sb ++= pad ++= line ++= Ansi.CLEAR_TO_EOL ++= "\n")
+        /* clear rows the last frame had beyond this one, and come back up */
+        val extra = inlineLines - lines.length
+        if (extra > 0) sb ++= (Ansi.CLEAR_TO_EOL + "\n") * extra ++= s"${Ansi.CSI}${extra}A"
+        sb ++= Ansi.SYNC_END
+        outputLock.synchronized {
+          if (!shouldContinue) false
+          else {
+            terminal.write(sb.toString)
+            terminal.flush()
+            inlineLines = lines.length
+            last = frame.drawn
+            true
+          }
+        }
+      }
+
+    /* ---- Subscriptions ---- */
+
+    private val lastModifiedTimes = scala.collection.mutable.Map[String, Long]()
+    private val lastPollTimes = scala.collection.mutable.Map[String, Long]()
+    private val FileWatchMs = 100L
+
+    /* Sleeps until a subscription is due or the model changes. Each interval keeps its own
+     * steady clock, so re-subscribing doesn't reset it. With nothing subscribed, it never wakes */
+    private def runTickLoop(): Unit = {
+      val deadlines = scala.collection.mutable.Map[Long, Long]()
+      var lastFileCheck = 0L
       while (shouldContinue)
         try {
-          val currentRender = app.view(readState()).render
-          if (lastRenderedState.forall(_ != currentRender)) {
-            val deduped = KittyProtocol.dedupeTransmits(currentRender, sentKittyIds)
-            val fullRender = if (config.showQuitMessage) {
-              deduped + "\n\n" + config.quitMessage
-            } else {
-              deduped
-            }
-            val renderedLines = fullRender.split("\n", -1)
-            val currentLineCount = renderedLines.length
+          val seen = modelVersion
+          val subs = getSubs
+          val now = System.currentTimeMillis()
 
-            /* Move cursor to start of our render area */
-            if (config.clearOnStart) {
-              terminal.write(Ansi.CURSOR_HOME)
-            } else if (lastLineCount > 0) {
-              terminal.write(Ansi.cursorUp(lastLineCount))
-            }
+          /* the first tick is due at once; every subscription on a due interval fires */
+          val ticks = subs.collect { case OnTimeEveryMs(ms, gen) => (math.max(1L, ms), gen) }
+          val live = ticks.map(_._1).toSet
+          deadlines.keys.filterNot(live).toList.foreach(deadlines.remove)
+          val due = live.filter(ms => deadlines.getOrElseUpdate(ms, now) <= now)
+          ticks.foreach { case (ms, gen) => if (due(ms)) updateState(gen()) }
+          due.foreach { ms =>
+            val next = deadlines(ms) + ms
+            deadlines(ms) = if (next <= now) now + ms else next
+          }
 
-            /* Apply alignment to layout as a block (uniform margin for all lines) */
-            val termWidth = cachedWidth
-            val lineWidths = renderedLines.map(realLength)
-            val maxLineWidth = if (lineWidths.isEmpty) 0 else lineWidths.max
-            val blockPad = config.alignment match {
-              case Alignment.Left   => 0
-              case Alignment.Center => math.max(0, (termWidth - maxLineWidth) / 2)
-              case Alignment.Right  => math.max(0, termWidth - maxLineWidth)
-            }
-            val padding = " " * blockPad
-            val alignedLines =
-              if (blockPad > 0) renderedLines.map(padding + _) else renderedLines
+          val fileWatches = subs.collect { case OnFileWatch(p, f) => (p, f) }
+          if (fileWatches.nonEmpty && now - lastFileCheck >= FileWatchMs) {
+            lastFileCheck = now
+            fileWatches.foreach { case (path, onChange) => checkFile(path, onChange) }
+          }
 
-            /* Write each line with clear-to-end-of-line */
-            alignedLines.foreach { line =>
-              terminal.write(line + Ansi.CLEAR_TO_EOL + "\n")
+          val polls = subs.collect { case OnHttpPollMs(u, ms, h, f) => (u, ms, h, f) }
+          polls.foreach { case (url, intervalMs, headers, onResponse) =>
+            if (now - lastPollTimes.getOrElse(url, 0L) >= intervalMs) {
+              lastPollTimes(url) = now
+              poll(url, headers, onResponse)
             }
-            /* Clear any extra lines from the previous render */
-            val extraLines = lastLineCount - currentLineCount
-            if (extraLines > 0) {
-              (0 until extraLines).foreach { _ =>
-                terminal.write(Ansi.CLEAR_TO_EOL + "\n")
+          }
+
+          val nextDue = (deadlines.values ++
+            (if (fileWatches.nonEmpty) Some(lastFileCheck + FileWatchMs) else None) ++
+            polls.map { case (u, ms, _, _) => lastPollTimes.getOrElse(u, 0L) + ms })
+            .foldLeft(Long.MaxValue)(math.min)
+          tickWake.synchronized {
+            if (shouldContinue && modelVersion == seen) {
+              if (nextDue == Long.MaxValue) tickWake.wait()
+              else {
+                val waitMs = nextDue - System.currentTimeMillis()
+                if (waitMs > 0) tickWake.wait(waitMs)
               }
             }
-            terminal.flush()
-
-            lastRenderedState = Some(currentRender)
-            lastLineCount = currentLineCount
           }
-          Thread.sleep(config.renderIntervalMs)
         } catch {
-          case ex: Exception => handleRenderError(ex)
+          case _: InterruptedException => ()
+          case ex: Exception           => handleTickError(ex)
         }
     }
 
-    private def runTickLoop(): Unit =
-      while (shouldContinue)
-        try {
-          val currentTime = System.currentTimeMillis()
-          val timeSubs = getTimeSubscriptions()
-          timeSubs.foreach { case (intervalMs, generator) =>
-            val lastTime = lastTickTimes.getOrElse(intervalMs, 0L)
-            if (currentTime - lastTime >= intervalMs) {
-              lastTickTimes(intervalMs) = currentTime
-              val msg = generator()
-              updateState(msg)
+    private def checkFile(path: String, onChange: Either[String, String] => Message): Unit =
+      try {
+        val file = new java.io.File(path)
+        if (file.exists()) {
+          val currentModified = file.lastModified()
+          val lastModified = lastModifiedTimes.getOrElse(path, 0L)
+          if (currentModified > lastModified) {
+            lastModifiedTimes(path) = currentModified
+            /* 0: first seen, so nothing to compare against */
+            if (lastModified > 0) {
+              val content = Source.fromFile(path).mkString
+              updateState(onChange(Right(content)))
             }
           }
-
-          /* Simple polling for now */
-          val fileWatchSubs = getFileWatchSubscriptions()
-          fileWatchSubs.foreach { case (path, onChange) =>
-            try {
-              val file = new java.io.File(path)
-              if (file.exists()) {
-                val currentModified = file.lastModified()
-                val lastModified = lastModifiedTimes.getOrElse(path, 0L)
-                if (currentModified > lastModified) {
-                  lastModifiedTimes(path) = currentModified
-                  /* Not firing on first check */
-                  if (lastModified > 0) {
-                    val content = Source.fromFile(path).mkString
-                    updateState(onChange(Right(content)))
-                  }
-                }
-              } else {
-                lastModifiedTimes(path) = 0L
-              }
-            } catch {
-              case ex: Exception =>
-                updateState(
-                  onChange(Left(s"File watch error: ${ex.getMessage}"))
-                )
-            }
-          }
-
-          val httpPollSubs = getHttpPollSubscriptions()
-          httpPollSubs.foreach {
-            case (url, intervalMs, headers, onResponse) =>
-              val lastPoll = lastPollTimes.getOrElse(url, 0L)
-              if (currentTime - lastPoll >= intervalMs) {
-                lastPollTimes(url) = currentTime
-                scala.concurrent.Future {
-                  import scala.sys.process._
-                  try {
-                    val headerArgs = headers.flatMap { case (k, v) =>
-                      Seq("-H", s"$k: $v")
-                    }
-                    val cmd =
-                      Seq("curl", "-s", "-f") ++ headerArgs ++ Seq(url)
-                    val response = cmd.!!
-                    updateState(onResponse(Right(response)))
-                  } catch {
-                    case ex: Exception =>
-                      updateState(
-                        onResponse(
-                          Left(s"HTTP poll failed: ${ex.getMessage}")
-                        )
-                      )
-                  }
-                }(executionContext)
-              }
-          }
-
-          Thread.sleep(10) /* Short sleep to avoid busy wait */
-        } catch {
-          case ex: Exception => handleTickError(ex)
+        } else {
+          lastModifiedTimes(path) = 0L
         }
+      } catch {
+        case ex: Exception =>
+          updateState(onChange(Left(s"File watch error: ${ex.getMessage}")))
+      }
+
+    private def poll(
+        url: String,
+        headers: Map[String, String],
+        onResponse: Either[String, String] => Message
+    ): Unit =
+      scala.concurrent.Future {
+        import scala.sys.process._
+        try {
+          val headerArgs = headers.flatMap { case (k, v) => Seq("-H", s"$k: $v") }
+          val response = (Seq("curl", "-s", "-f") ++ headerArgs ++ Seq(url)).!!
+          updateState(onResponse(Right(response)))
+        } catch {
+          case ex: Exception =>
+            updateState(onResponse(Left(s"HTTP poll failed: ${ex.getMessage}")))
+        }
+      }(executionContext)
+
+    /* ---- Input ---- */
 
     private def runInputLoop(): Unit =
       while (shouldContinue)
@@ -853,16 +1142,37 @@ private[layoutz] object LayoutzRuntime {
           val input = terminal.readInput()
           if (input == -1) {
             /* stdin closed (EOF) — exit quietly rather than busy-looping. */
-            shouldContinue = false
+            stop()
           } else {
-            val key = KeyParser.parse(input, terminal)
-            if (key == config.quitKey) {
-              shouldContinue = false
-            } else {
-              /* Uses the current subscription's key handler */
-              getKeyPressHandler().foreach { handler =>
-                handler(key).foreach(updateState)
-              }
+            KeyParser.parseInput(input, terminal) match {
+              case InputEvent.Mouse(ev) =>
+                if (ev.isWheel && ev.press)
+                  currentFrame().view.scrollAt(ev.wheelDelta, ev.row, ev.col).foreach(updateState)
+                else if (ev.isLeftPress) {
+                  onScreen.focusAt(ev.row, ev.col).foreach(setFocus)
+                  onScreen.clickAt(ev.row, ev.col).foreach(updateState)
+                }
+              case InputEvent.Size(rows, cols) =>
+                termRows = rows
+                termCols = cols
+                resized.set(true)
+                markDirty()
+              case InputEvent.KeyIn(key) if key == config.quitKey =>
+                stop()
+              case InputEvent.KeyIn(key) =>
+                val frame = currentFrame()
+                frame.view.focusOrder match {
+                  case order @ (first :: _) if key == Key.Tab || key == Key.ShiftTab =>
+                    val step = if (key == Key.Tab) 1 else -1
+                    val at = frame.focus.map(order.indexOf).filter(_ >= 0)
+                    setFocus(at.fold(first)(i => order(Math.floorMod(i + step, order.length))))
+                  case _ =>
+                    /* the view first (a viewport scrolling), then the subscription */
+                    frame.view
+                      .keyPress(key, frame.focus)
+                      .orElse(getKeyPressHandler().flatMap(_(key)))
+                      .foreach(updateState)
+                }
             }
           }
         } catch {
@@ -873,20 +1183,12 @@ private[layoutz] object LayoutzRuntime {
             Thread.sleep(10)
         }
 
-    private def handleRenderError(ex: Throwable): Unit = {
-      terminal.writeLine(s"Render error: ${ex.getMessage}")
-      terminal.flush()
-    }
+    private def handleRenderError(ex: Throwable): Unit = output(s"Render error: ${ex.getMessage}\n")
 
     private def handleTickError(ex: Throwable): Unit = {}
 
     private def handleInputError(ex: Throwable): Unit =
-      try {
-        terminal.writeLine(s"\nInput error: ${ex.getMessage}")
-        terminal.flush()
-      } catch {
-        case _: Exception =>
-      }
+      Try(output(s"\nInput error: ${ex.getMessage}\n"))
 
   }
 
@@ -1031,9 +1333,7 @@ object loader {
     }
   }
 
-  /* Restore the cursor if the JVM dies mid-iteration before the
-   * LayoutzApp had a chance to run its own cleanup.
-   */
+  /* Shows the cursor again if the JVM dies before the app's own cleanup runs */
   java.lang.Runtime
     .getRuntime
     .addShutdownHook(new Thread(
@@ -1137,9 +1437,7 @@ object loader {
       finishedRef.set(true)
       try appThread.join(500)
       catch { case _: InterruptedException => () }
-      /* The runtime's render loop may have exited before drawing the final
-       * post-completion frame, so we draw it ourselves.
-       */
+      /* The render loop may have stopped before drawing the finished state */
       val out = System.out
       out.print(Ansi.cursorUp(1) + renderFinalLine() + Ansi.CLEAR_TO_EOL + "\n")
       out.flush()
@@ -1197,7 +1495,7 @@ object Ask {
     }
 
   private def repaint(t: SttyTerminal, frame: String, prevLines: Int): Int = {
-    val lines = frame.split("\n", -1)
+    val lines = frame.allLines
     val sb = new StringBuilder
     if (prevLines > 0) sb.append(Ansi.cursorUp(prevLines))
     lines.foreach(l => sb.append(l).append(Ansi.CLEAR_TO_EOL).append("\n"))
@@ -1665,7 +1963,7 @@ object Ask {
   }
 
   def pager(content: String, height: Int = 0, lineNumbers: Boolean = true): Unit = {
-    val lines = if (content.isEmpty) Array("") else content.split('\n')
+    val lines = if (content.isEmpty) Array("") else content.splitLines
     withTty { t =>
       val termH = terminalHeight()
       val termW = t.terminalWidth()

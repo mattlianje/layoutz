@@ -1,4 +1,4 @@
-.PHONY: compile test test-jvm test-js test-native publish-local bundle clean fmt fmt-check repl repl2 examples list-examples
+.PHONY: compile test test-jvm test-js test-native publish-local bundle clean fmt fmt-check repl repl2 examples list-examples bench
 
 VERSION := 0.8.0
 BUNDLE_DIR := bundles
@@ -43,7 +43,7 @@ bundle:
 	@./mill show layoutz.__.publishArtifacts > /dev/null
 	@rm -rf $(BUNDLE_DIR) && mkdir -p $(BUNDLE_DIR)/xyz/matthieucourt
 	@for platform in jvm js native; do \
-		for scalaVer in 2.12.18 2.13.11 3.3.7; do \
+		for scalaVer in 2.13.11 3.3.7; do \
 			artifactId=$$(./mill show layoutz.$$platform[$$scalaVer].artifactId 2>/dev/null | tr -d '"'); \
 			dir=$(BUNDLE_DIR)/xyz/matthieucourt/$$artifactId/$(VERSION); \
 			mkdir -p $$dir; \
@@ -82,3 +82,29 @@ run-%:
 
 list-examples:
 	@./mill resolve 'examples[_]' 2>/dev/null | sed -n 's/^examples\.//p'
+
+GO ?= $(or $(shell ls $(HOME)/sdk/go*/bin/go 2>/dev/null | sort -V | tail -n 1),go)
+CARGO ?= cargo
+JAVA ?= $(shell command -v java)
+BENCH_BIN := $(CURDIR)/out/bench-bin
+RIVALS := $(CURDIR)/../layoutz-hs/bench
+
+bench:
+	@mkdir -p $(BENCH_BIN); \
+	./mill bench.dashboard.jvm.assembly + bench.jline.assembly + bench.harness.compile || exit 1; \
+	for p in dashboard/jvm:layoutz jline:jline; do \
+		printf '#!/bin/sh\nexec $(JAVA) -jar %s "$$@"\n' "$(CURDIR)/out/bench/$${p%%:*}/assembly.dest/out.jar" > $(BENCH_BIN)/$${p#*:}-dashboard; \
+		chmod +x $(BENCH_BIN)/$${p#*:}-dashboard; \
+	done; \
+	others="--layoutz $(BENCH_BIN)/layoutz-dashboard"; \
+	if ./mill bench.dashboard.native.nativeLink; then \
+		others="$$others --layoutz-native $(CURDIR)/out/bench/dashboard/native/nativeLink.dest/out"; \
+	else echo "Could not link bench/dashboard for Scala Native, leaving it out."; fi; \
+	others="$$others --jline $(BENCH_BIN)/jline-dashboard"; \
+	if (cd $(RIVALS)/bubbletea && $(GO) build -o $(BENCH_BIN)/bubbletea-dashboard .); then \
+		others="$$others --bubbletea $(BENCH_BIN)/bubbletea-dashboard"; \
+	else echo "Could not build $(RIVALS)/bubbletea, leaving Bubble Tea out."; fi; \
+	if (cd $(RIVALS)/ratatui && $(CARGO) build -q --release && cp target/release/ratatui-dashboard $(BENCH_BIN)/ratatui-dashboard); then \
+		others="$$others --ratatui $(BENCH_BIN)/ratatui-dashboard"; \
+	else echo "Could not build $(RIVALS)/ratatui, leaving ratatui out."; fi; \
+	./mill -i bench.harness.run $$others --out $(CURDIR)/bench

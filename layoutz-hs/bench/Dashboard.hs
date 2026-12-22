@@ -2,7 +2,8 @@
 
 -- | What every program in the bench draws. Frame @k@ changes most numbers.
 --
--- Copied in bubbletea/main.go, brick/Main.hs and ratatui/src/main.rs, keep
+-- Copied in bubbletea/main.go, brick/Main.hs, ratatui/src/main.rs and
+-- layoutz-scala/bench (dashboard/Dashboard.scala, jline/Dashboard.java), keep
 -- them in sync.
 module Dashboard
   ( dashboard

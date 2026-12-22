@@ -33,8 +33,10 @@ object ClipboardApp extends LayoutzApp[ClipState, Msg] {
 
   def view(state: ClipState) = layout(
     section("Clipboard Demo")(
-      kv("Status" -> state.status),
-      box("Content")(wrap(state.content, 60)).border(Border.Round)
+      layout(
+        kv("Status" -> state.status),
+        box("Content")(wrap(state.content, 60)).border(Border.Round)
+      )
     ),
     ul("r: read clipboard", "w: write to clipboard").color(Color.BrightBlack)
   )

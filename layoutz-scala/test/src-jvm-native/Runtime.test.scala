@@ -54,15 +54,10 @@ class RuntimeSpecs extends munit.FunSuite {
       )
     }
 
-    // Test basic functionality
     assert(TestCounterApp.init == (0, Cmd.none))
     assert(TestCounterApp.update("inc", 5) == (6, Cmd.none))
     assert(TestCounterApp.update("dec", 5) == (4, Cmd.none))
     assert(TestCounterApp.update("unknown", 5) == (5, Cmd.none))
-
-    // Test subscriptions extract keyboard handler
-    val sub = TestCounterApp.subscriptions(0)
-    // Can't easily test Sub internals, but we can test the view
 
     val view = TestCounterApp.view(42)
     assert(view.render.contains("Count: 42"))
@@ -70,7 +65,6 @@ class RuntimeSpecs extends munit.FunSuite {
   }
 
   test("LayoutzApp polymorphism") {
-    // Test that LayoutzApp can be used polymorphically
     object SimpleApp extends LayoutzApp[String, Char] {
       def init: (String, Cmd[Char]) = ("hello", Cmd.none)
       def update(msg: Char, state: String): (String, Cmd[Char]) =
@@ -86,7 +80,6 @@ class RuntimeSpecs extends munit.FunSuite {
     assert(app.init == ("hello", Cmd.none))
     assert(app.update('!', "test") == ("test!", Cmd.none))
 
-    // Test subscriptions are defined
     val sub = app.subscriptions("test")
     assert(sub != null)
 
@@ -122,7 +115,6 @@ class RuntimeSpecs extends munit.FunSuite {
     def close(): Unit = outputs += "[CLOSED]"
     def terminalWidth(): Int = 80
 
-    // Test helpers
     def queueInput(chars: String): Unit =
       inputQueue ++= chars.map(_.toInt)
 
@@ -133,9 +125,23 @@ class RuntimeSpecs extends munit.FunSuite {
     def clearOutput(): Unit = outputs.clear()
   }
 
+  /* Holds input back until the runtime has drawn a frame with handlers: until the mouse is on */
+  class GatedTerminal(size: (Int, Int) = (0, 80)) extends MockTerminal {
+    @volatile private var mouseOn = false
+    override def terminalSize(): (Int, Int) = size
+    override def write(text: String): Unit = {
+      if (text.contains("\u001b[?1000h")) mouseOn = true
+      synchronized(super.write(text))
+    }
+    override def readInput(): Int = {
+      val deadline = System.currentTimeMillis() + 3000
+      while (!mouseOn && System.currentTimeMillis() < deadline) Thread.sleep(5)
+      synchronized(if (inputQueue.nonEmpty) inputQueue.remove(0) else -1)
+    }
+    override def readInputNonBlocking(): Option[Int] = synchronized(super.readInputNonBlocking())
+  }
+
   test("run method accepts named parameters") {
-    // Verify the run method signature accepts all configuration options
-    // This is a compile-time check - if it compiles, the API is correct
     object TestApp extends LayoutzApp[Unit, Unit] {
       def init = ((), Cmd.none)
       def update(msg: Unit, state: Unit) = ((), Cmd.none)
@@ -143,9 +149,6 @@ class RuntimeSpecs extends munit.FunSuite {
       def view(state: Unit) = Text("test")
     }
 
-    // These should compile - verifies all named params are available
-    // We don't actually run them (would need a terminal)
-    // Just verify the app compiles and view renders
     val (state, _) = TestApp.init
     assert(TestApp.view(state).render == "test")
   }
@@ -154,32 +157,28 @@ class RuntimeSpecs extends munit.FunSuite {
     val parser = KeyParser
     val mockTerminal = new MockTerminal()
 
-    // Test regular characters - these should definitely work
     assert(KeyParser.parse(65, mockTerminal) == Key.Char('A'))
     assert(KeyParser.parse(97, mockTerminal) == Key.Char('a'))
-    assert(KeyParser.parse(43, mockTerminal) == Key.Char('+')) // Plus sign - ASCII 43
-    assert(KeyParser.parse(45, mockTerminal) == Key.Char('-')) // Minus sign - ASCII 45
+    assert(KeyParser.parse(43, mockTerminal) == Key.Char('+'))
+    assert(KeyParser.parse(45, mockTerminal) == Key.Char('-'))
 
-    // Test special keys
     assert(KeyParser.parse(10, mockTerminal) == Key.Enter)
     assert(KeyParser.parse(13, mockTerminal) == Key.Enter)
     assert(KeyParser.parse(9, mockTerminal) == Key.Tab)
     assert(KeyParser.parse(127, mockTerminal) == Key.Backspace)
 
-    // Test control characters
     assert(KeyParser.parse(1, mockTerminal) == Key.Ctrl('A'))
 
-    // Test arrow keys with mock terminal (fallback path)
-    mockTerminal.queueInput("[A") // ESC sequence for up arrow
+    mockTerminal.queueInput("[A") // Up
     assert(KeyParser.parse(27, mockTerminal) == Key.Up)
 
-    mockTerminal.queueInput("[B") // ESC sequence for down arrow
+    mockTerminal.queueInput("[B") // Down
     assert(KeyParser.parse(27, mockTerminal) == Key.Down)
 
-    mockTerminal.queueInput("[C") // ESC sequence for right arrow
+    mockTerminal.queueInput("[C") // Right
     assert(KeyParser.parse(27, mockTerminal) == Key.Right)
 
-    mockTerminal.queueInput("[D") // ESC sequence for left arrow
+    mockTerminal.queueInput("[D") // Left
     assert(KeyParser.parse(27, mockTerminal) == Key.Left)
   }
 
@@ -187,11 +186,9 @@ class RuntimeSpecs extends munit.FunSuite {
     val parser = KeyParser
     val mockTerminal = new MockTerminal()
 
-    // Keys counter app uses
     assert(KeyParser.parse(43, mockTerminal) == Key.Char('+'))
     assert(KeyParser.parse(45, mockTerminal) == Key.Char('-'))
 
-    // Verify they match what the counter app expects
     val plusResult = KeyParser.parse(43, mockTerminal)
     val minusResult = KeyParser.parse(45, mockTerminal)
 
@@ -214,13 +211,11 @@ class RuntimeSpecs extends munit.FunSuite {
     val parser = KeyParser
     val mockTerminal = new MockTerminal()
 
-    // Test that pressing + gives increment message
-    val plusKey = KeyParser.parse(43, mockTerminal) // ASCII 43 = '+'
+    val plusKey = KeyParser.parse(43, mockTerminal)
     val plusMsg = onKey(plusKey)
     assert(plusMsg == Some(Inc))
 
-    // Test that pressing - gives decrement message
-    val minusKey = KeyParser.parse(45, mockTerminal) // ASCII 45 = '-'
+    val minusKey = KeyParser.parse(45, mockTerminal)
     val minusMsg = onKey(minusKey)
     assert(minusMsg == Some(Dec))
   }
@@ -280,7 +275,6 @@ class RuntimeSpecs extends munit.FunSuite {
 
     val app = new TestApp()
 
-    // Test initialization
     val (initialState, initialCmd) = app.init
     assert(initialState.value == 0)
     assert(initialState.message == "initial")
@@ -341,7 +335,6 @@ class RuntimeSpecs extends munit.FunSuite {
     assert(KeyParser.parse(45, mockTerminal) == Key.Char('-'))
 
     val app = TestCounter
-    // Test subscriptions exist
     val sub = app.subscriptions(CounterState())
     assert(sub != null)
 
@@ -365,6 +358,208 @@ class RuntimeSpecs extends munit.FunSuite {
       case Right(_)    => assert(true)
       case Left(error) => assert(error.isInstanceOf[RuntimeError])
     }
+  }
+
+  test("SGR mouse reports") {
+    val t = new MockTerminal()
+    t.queueInput("[<0;6;2M")
+    assertEquals(KeyParser.parseInput(27, t), InputEvent.Mouse(MouseEvent(0, 1, 5, press = true)))
+    t.queueInput("[<0;6;2m")
+    val release = KeyParser.parseInput(27, t)
+    assertEquals(release, InputEvent.Mouse(MouseEvent(0, 1, 5, press = false)))
+
+    val left = MouseEvent(0, 0, 0, press = true)
+    assert(left.isLeftPress)
+    assert(!left.copy(press = false).isLeftPress)
+    assert(!left.copy(button = 4).isLeftPress) // shift-click
+    val wheelUp = MouseEvent(64, 0, 0, press = true)
+    val wheelDown = MouseEvent(65, 0, 0, press = true)
+    assert(wheelUp.isWheel && !wheelUp.isLeftPress)
+    assertEquals(wheelUp.wheelDelta, -1)
+    assertEquals(wheelDown.wheelDelta, 1)
+
+    /* keys still parse, and parse() reads a mouse report as Unknown rather than Escape */
+    t.queueInput("[A")
+    assertEquals(KeyParser.parseInput(27, t), InputEvent.KeyIn(Key.Up))
+    t.queueInput("[<0;1;1M")
+    assertEquals(KeyParser.parse(27, t), Key.Unknown(27))
+  }
+
+  test("runtime sends clicks and wheel to the element under the mouse") {
+    sealed trait Msg
+    case object Inc extends Msg
+    case object Dec extends Msg
+    case class Wheel(d: Int) extends Msg
+    val seen = new java.util.concurrent.ConcurrentLinkedQueue[Msg]()
+
+    object Clicky extends LayoutzApp[Int, Msg] {
+      def init = (0, Cmd.none)
+      def update(msg: Msg, n: Int) = {
+        seen.add(msg)
+        msg match {
+          case Inc      => (n + 1, Cmd.none)
+          case Dec      => (n - 1, Cmd.none)
+          case Wheel(d) => (n + d, Cmd.none)
+        }
+      }
+      def subscriptions(n: Int) = Sub.none
+      def view(n: Int): View[Msg] =
+        layout(s"Count: $n", row(button("-", Dec), button("+", Inc))).onScroll(Wheel(_))
+    }
+
+    val t = new GatedTerminal()
+    /* row 1 is " - " " + ": the + button spans columns 4-6 */
+    t.queueInput("\u001b[<0;6;2M\u001b[<0;6;2m") // click +, then release
+    t.queueInput("\u001b[<0;2;2M") // click -
+    t.queueInput("\u001b[<0;20;1M") // click on nothing
+    t.queueInput("\u001b[<65;1;1M") // wheel down over the layout
+    t.queueInput("\u001b[<4;6;2M") // shift-click: ignored
+    t.queueInput(17) // Ctrl-Q
+
+    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    assert(LayoutzRuntime.run(Clicky, config, Some(t)).isRight)
+
+    import scala.jdk.CollectionConverters._
+    assertEquals(seen.asScala.toList, List(Inc, Dec, Wheel(1)))
+    /* mouse reporting was switched on for the frame and off again on exit */
+    val out = t.getOutput
+    assert(out.indexOf("\u001b[?1000h") >= 0)
+    assert(out.lastIndexOf("\u001b[?1000l") > out.indexOf("\u001b[?1000h"))
+  }
+
+  test("a full-screen view gets the terminal as room, and keys go to what's on screen first") {
+    sealed trait Msg
+    case class Moved(to: Viewport) extends Msg
+    case object Typed extends Msg
+    val seen = new java.util.concurrent.ConcurrentLinkedQueue[Msg]()
+
+    object Logs extends LayoutzApp[Viewport, Msg] {
+      def init = (Viewport.Top, Cmd.none)
+      def update(msg: Msg, at: Viewport) = {
+        seen.add(msg)
+        msg match {
+          case Moved(to) => (to, Cmd.none)
+          case Typed     => (at, Cmd.none)
+        }
+      }
+      /* keys a viewport doesn't take still reach the app */
+      def subscriptions(at: Viewport) = Sub.onKeyPress {
+        case Key.Char('x') => Some(Typed)
+        case _             => None
+      }
+      def view(at: Viewport): View[Msg] =
+        layout(
+          Text("Logs"),
+          viewport(at, Moved(_))((1 to 20).map(i => Text(s"line $i")): _*).fill
+        )
+    }
+
+    val t = new GatedTerminal(size = (6, 20))
+    /* a burst, all in before the next frame: each moves on from the last */
+    t.queueInput("\u001b[B\u001b[B\u001b[<65;3;3M") // Down, Down, wheel down
+    t.queueInput("\u001b[4~") // End
+    t.queueInput("x")
+    t.queueInput(17) // Ctrl-Q
+
+    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    assert(LayoutzRuntime.run(Logs, config, Some(t)).isRight)
+
+    import scala.jdk.CollectionConverters._
+    val moves = List(Viewport(1), Viewport(2), Viewport(5), Viewport.Bottom).map(Moved(_))
+    assertEquals(seen.asScala.toList, moves :+ Typed)
+    /* 5 of the 20 lines fit under the title: a scrollbar, at the terminal's right edge */
+    val out = t.getOutput
+    assert(out.contains("line 1" + " " * 13 + "█"), out)
+  }
+
+  test("focus: the first to start with, Tab, Shift-Tab, clicks and Cmd.focus move it") {
+    sealed trait Msg
+    case class Up(in: String) extends Msg
+    case class Focused(name: String) extends Msg
+    case object Next extends Msg
+    val seen = new java.util.concurrent.ConcurrentLinkedQueue[Msg]()
+
+    object Panes extends LayoutzApp[Unit, Msg] {
+      def init = ((), Cmd.none)
+      def update(msg: Msg, s: Unit) = {
+        seen.add(msg)
+        if (msg == Next) ((), Cmd.focus("a")) else ((), Cmd.none)
+      }
+      def subscriptions(s: Unit) = Sub.batch(
+        Sub.onFocus(Focused(_)),
+        Sub.onKeyPress { case Key.Char('n') => Some(Next); case _ => None }
+      )
+      def view(s: Unit): View[Msg] =
+        row(List("a", "b", "c").map(n =>
+          box(n)("x").focusable(n).onKey { case Key.Up => Up(n) }
+        ): _*)
+    }
+
+    val t = new GatedTerminal(size = (10, 40))
+    t.queueInput("\u001b[A\t\u001b[A") // Up, Tab, Up
+    t.queueInput("\u001b[Z\u001b[Z\u001b[A") // Shift-Tab, Shift-Tab wraps round, Up
+    t.queueInput("\u001b[<0;11;2M\u001b[A") // click inside b, Up
+    t.queueInput("n\u001b[A") // Cmd.focus("a"), Up
+    t.queueInput(17) // Ctrl-Q
+
+    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    assert(LayoutzRuntime.run(Panes, config, Some(t)).isRight)
+
+    import scala.jdk.CollectionConverters._
+    assertEquals(
+      seen.asScala.toList,
+      List(
+        Focused("a"),
+        Up("a"),
+        Focused("b"),
+        Up("b"),
+        Focused("a"),
+        Focused("c"),
+        Up("c"),
+        Focused("b"),
+        Up("b"),
+        Next,
+        Focused("a"),
+        Up("a")
+      )
+    )
+  }
+
+  test("everyFrame: frames on the beat while subscribed, none after") {
+    case class Frame(t: Double)
+    val times = new java.util.concurrent.ConcurrentLinkedQueue[Double]()
+
+    object Anim extends LayoutzApp[Int, Frame] {
+      def init = (0, Cmd.none)
+      def update(msg: Frame, n: Int) = { times.add(msg.t); n + 1 }
+      def subscriptions(n: Int) = if (n < 5) Sub.time.everyFrame(Frame(_)) else Sub.none
+      def view(n: Int) = Text(s"frame $n")
+    }
+
+    /* quits once the frames are in, and a while longer to catch any extra */
+    val t = new MockTerminal {
+      override def readInput(): Int = {
+        val deadline = System.currentTimeMillis() + 3000
+        while (times.size < 5 && System.currentTimeMillis() < deadline) Thread.sleep(5)
+        Thread.sleep(100)
+        17
+      }
+    }
+    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    assert(LayoutzRuntime.run(Anim, config, Some(t)).isRight)
+
+    import scala.jdk.CollectionConverters._
+    val ts = times.asScala.toList
+    assertEquals(ts.length, 5)
+    val steps = ts.zip(ts.tail).map { case (a, b) => b - a }
+    assert(steps.forall(_ >= 0.0099), steps)
+    assert(steps.exists(s => math.abs(s - 0.010) < 1e-6), steps)
+  }
+
+  test("key parsing: Shift-Tab") {
+    val t = new MockTerminal()
+    t.queueInput("[Z")
+    assertEquals(KeyParser.parse(27, t), Key.ShiftTab)
   }
 
   test("Cmd.afterMs") {

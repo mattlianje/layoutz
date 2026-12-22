@@ -6,13 +6,11 @@
 
 **Simple, beautiful CLI output**
 
-A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots,
-and inline or full-screen interactive Elm-style TUI's in Scala (JVM, JS, Native).
-
-Also in [Haskell](../README.md), [OCaml](../layoutz-ocaml), [Clojure](../layoutz-clj).
+A lightweight, zero-dep lib to build compositional ANSI strings, terminal plots, 
+and inline or full-screen Elm-style TUIs in pure Scala (JVM, JS, Native)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-mini.gif" width="600">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-raymarcher-loop.gif" width="600">
   <br>
   <sub><a href="examples/ShowcaseApp.scala">ShowcaseApp.scala</a></sub>
 </p>
@@ -22,17 +20,17 @@ Also in [Haskell](../README.md), [OCaml](../layoutz-ocaml), [Clojure](../layoutz
 </p>
 
 ## Features
-- Scala 2.12, 2.13, 3+ (JVM, JS, Native)
-- Extend Element and easily create new primitives
-     - (No component library limitations)
-- Elm-style TUIs
+- Zero dependencies
+- Scala 2.13, 3 (JVM, JS, Native)
+- Elm-style TUIs: mouse, focus, scrolling, resize
 - Layout primitives: tables, trees, lists
 - CJK widths
-- Colors, ANSI styles, rich formatting
+- Colors, ANSI styles
 - Terminal charts and plots
 - Widgets: text input, spinners, progress bars
 - Kitty graphics support
-- Built-in commands (file I/O, HTTP requests, clipboard handling)
+- Built-in commands: file I/O, HTTP, clipboard
+- Custom elements: just extend `Element`
 
 ## Installation
 [![Maven Central](https://img.shields.io/maven-central/v/xyz.matthieucourt/layoutz_3)](https://central.sonatype.com/artifact/xyz.matthieucourt/layoutz_3)
@@ -48,30 +46,43 @@ All you need is one import:
 import layoutz._
 ```
 
+## Core concepts
+- Everything you draw is a `View[M]`, and `.render` gives you back an ANSI String.
+- `M` is the message a view sends when it's [clicked](#mouse) or scrolled.
+- An `Element` is a `View` that sends no messages (`View[Nothing]`), like a plain table or box.
+- Make a custom element that composes with the built-ins by [extending `Element`](#custom-elements).
+- [`mapMsg`](#components) embeds a child view in its parent.
+
 ## Of note...
-- With LLM's, boilerplate code that formats & "pretty-prints" is cheaper than ever...
-- Thus, more than ever, "string formatting code" is spawning, and polluting domain logic.
-- Ultimately, layoutz is just a tiny, declarative DSL to combat this.
-- On the side, layoutz also has an Elm-style runtime to bring these arbitrary Elements to life: much like a flipbook.
-     - The runtime has some little niceties built-in like common cmd's for file I/O, HTTP-requests, and a key input handler.
-- But at the end of the day, you can use layoutz merely to structure Strings (without any of the TUI stuff).
+- With LLMs, code that formats and pretty-prints is cheaper to write than ever...
+- ...so more of it than ever is creeping into domain logic.
+- layoutz is a tiny, declarative DSL to keep it out.
+- On the side, it has an Elm-style runtime that brings elements to life, like a flipbook, with commands for file
+  I/O, HTTP and the clipboard built in.
+- But you can use layoutz just to build strings, without any of the TUI stuff.
 
 ## Build TUIs
-Implement [LayoutzApp](#build-interactive-apps) and call `.run`:
+Implement [LayoutzApp](#interactive-apps) and call `.run`:
 ```scala
 trait LayoutzApp[State, Message] {
   def init: (State, Cmd[Message])
   def update(msg: Message, state: State): (State, Cmd[Message])
   def subscriptions(state: State): Sub[Message]
-  def view(state: State): Element
+  def view(state: State): View[Message]
 }
 ```
-File I/O, HTTP, clipboard, timers and file watching come built in.
+Mouse, focus, scrolling, timers, file I/O, HTTP and the clipboard come built in.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
   <br>
   <sub><a href="examples/ShowcaseApp.scala">ShowcaseApp.scala</a></sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile-finder.gif" width="600">
+  <br>
+  <sub><a href="examples/TileApp.scala">TileApp.scala</a></sub>
 </p>
 
 ## Draw plots
@@ -116,41 +127,51 @@ val n = Ask.spin("Awaking Smaug…") { Thread.sleep(1500); 42 }
   <sub><a href="examples/LoaderExample.scala">LoaderExample.scala</a></sub>
 </p>
 
+## Performance
+layoutz is fast and nimble (2X faster than Rust's Ratatui and 21X faster than Go's Ratatui at painting). Full methodology and benches in
+[bench/](bench/README.md).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/bench/results.svg" width="700">
+</p>
 
 ## Reference
 
-- [Build and render elements](#build-and-render-elements)
-- [Change borders](#change-borders)
-- [Use the built-in elements](#use-the-built-in-elements)
-  - [Lay things out](#lay-things-out)
-  - [Show content](#show-content)
-  - [Add form widgets](#add-form-widgets)
-- [Make your own elements](#make-your-own-elements)
-- [Generate elements from collections](#generate-elements-from-collections)
-- [Add color](#add-color)
-- [Style text](#style-text)
-- [Draw charts and plots](#draw-charts-and-plots)
-- [Build interactive apps](#build-interactive-apps)
-  - [Handle keys](#handle-keys)
-  - [Subscribe to time, files and HTTP](#subscribe-to-time-files-and-http)
-  - [Run commands](#run-commands)
-- [Ask for input with `Ask`](#ask-for-input-with-ask)
-- [Show progress with `loader`](#show-progress-with-loader)
+- [Rendering](#rendering)
+- [Borders](#borders)
+- [Elements](#elements)
+  - [Layout](#layout)
+  - [Content](#content)
+  - [Form widgets](#form-widgets)
+- [Custom elements](#custom-elements)
+- [Views from data](#views-from-data)
+- [Colors](#colors)
+- [Styles](#styles)
+- [Charts & plots](#charts--plots)
+- [Interactive apps](#interactive-apps)
+  - [Options](#options)
+  - [Resizing](#resizing)
+  - [Keys](#keys)
+  - [Subscriptions](#subscriptions)
+  - [Commands](#commands)
+  - [Mouse](#mouse)
+  - [Focus](#focus)
+  - [Widgets](#widgets)
+  - [Popups](#popups)
+  - [Components](#components)
+- [Prompts](#prompts)
+- [Progress bars](#progress-bars)
 
-
-
-## Build and render elements
-
-Everything is an `Element`, and elements are immutable and compose with each other.
+## Rendering
 
 ```scala
 elem.render     // gives a String
 elem.putStrLn   // prints to console
 ```
 
-You can also [write your own](#make-your-own-elements) and they'll work with all the built-ins.
+You can also [write your own](#custom-elements) and they'll work with all the built-ins.
 
-### Chain transforms with dots
+### Chaining
 
 Some elements are both a noun ("an underline") and a verb ("underline this"). Those can be written nested or
 chained with dots. Both give you the same thing:
@@ -180,7 +201,7 @@ These work both ways:
 .colorBg()
 ```
 
-## Change borders
+## Borders
 
 Call `.border` on anything with a border (`box`, `statusCard`, `table`):
 ```scala
@@ -207,11 +228,11 @@ Border.Custom(corner = "+", horizontal = "=", vertical = "|")
 Border.None                                // no borders
 ```
 
-## Use the built-in elements
+## Elements
 
-### Lay things out
+### Layout
 
-#### Stack and line up elements
+#### Stacking & rows
 ```scala
 vstack("First", "Second", "Third")
 // First
@@ -221,12 +242,15 @@ vstack("First", "Second", "Third")
 row("Left", "Middle", "Right")
 // Left Middle Right
 
+row("Left", "Middle", "Right").gap(3)
+// Left   Middle   Right
+
 columns(layout("A", "B"), layout("C", "D"))
 // A  C
 // B  D
 ```
 
-#### Add spacing and rules
+#### Spacing & rules
 ```scala
 layout("Line 1", br, "Line 2")
 
@@ -239,7 +263,7 @@ space(10)
 empty
 ```
 
-#### Align, wrap and pad text
+#### Text transforms
 ```scala
 "TITLE".center(20)     // │        TITLE       │
 "Left".leftAlign(20)   // │Left                │
@@ -281,9 +305,9 @@ layout(
 ```
 <!-- pics hidden for now: pix/example-vr.png, pix/example-compiler.png -->
 
-### Show content
+### Content
 
-#### Show text and key-values
+#### Text, sections & key-values
 ```scala
 "Simple text"
 
@@ -296,7 +320,7 @@ kv("name" -> "Alice", "role" -> "admin")
 // role: admin
 ```
 
-#### Draw boxes, cards and banners
+#### Boxes, cards & banners
 ```scala
 box("Summary")(kv("total" -> "42"))
 // ┌──Summary──┐
@@ -325,7 +349,7 @@ banner("System Dashboard").border(Border.Double)
 // ╚══════════════════╝
 ```
 
-#### Make lists and trees
+#### Lists & trees
 ```scala
 ul("Backend", ul("API", ul("REST", "GraphQL"), "DB"), "Frontend")
 // • Backend
@@ -357,7 +381,7 @@ tree("Project")(
 //         └── AppTest.scala
 ```
 
-#### Make a table
+#### Table
 ```scala
 table(
   headers = Seq("Name", "Age", "City"),
@@ -376,7 +400,7 @@ table(
 // └─────────┴─────┴──────────┘
 ```
 
-#### Draw progress bars and spinners
+#### Progress & spinners
 ```scala
 inlineBar("Download", 0.75)
 // Download [███████████████─────] 75%
@@ -391,7 +415,7 @@ spinner("Loading", frame, SpinnerStyle.Grow)   // ▏ ▎ ▍ ▌ ▋ ▊ ▉ �
 spinner("Loading", frame, SpinnerStyle.Arrow)  // ← ↖ ↑ ↗ → ↘ ↓ ↙
 ```
 
-#### Show images inline
+#### Inline images
 
 You can show images with the [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). They're
 elements like any other, so you can drop them into boxes, tables and so on.
@@ -431,7 +455,7 @@ box("gradient")(pic).putStrLn
 You'll need a terminal that supports it (kitty, WezTerm, Ghostty).
 
 
-### Add form widgets
+### Form widgets
 
 ```scala
 textInput("Username", "alice", "Enter name", active = true)
@@ -444,7 +468,7 @@ MultiChoice("Colors?", Seq("Red", "Blue"), selected = Set(0), cursor = 1, active
 //     ○ meh
 ```
 
-## Make your own elements
+## Custom elements
 
 Extend `Element` and implement `render`:
 ```scala
@@ -469,7 +493,7 @@ row(Square(2), Square(4), Square(6))
 ```
 <!-- pic hidden for now: pix/example-custom.png -->
 
-## Generate elements from collections
+## Views from data
 Elements are just values, so use normal Scala collection code to build them:
 ```scala
 case class User(name: String, role: String)
@@ -493,17 +517,17 @@ section("Users by Role")(
 // └────────┘
 ```
 
-## Add color
+## Colors
 
-Set the text color with `.color` and the background with `.bg`:
+Set the text color with `.color` and the background with `.colorBg`:
 
 ```scala
 Color.Red("Error!")
 "text".color(Color.BrightCyan)
-"Error!".bg(Color.Red)
+"Error!".colorBg(Color.Red)
 Color.Red.bg("Error!")
-"ALERT".bg(Color.Red).color(Color.White).style(Style.Bold)
-box()("warning").bg(Color.Yellow)
+"ALERT".colorBg(Color.Red).color(Color.White).style(Style.Bold)
+box()("warning").colorBg(Color.Yellow)
 ```
 
 <p align="center">
@@ -554,7 +578,7 @@ layout(palette, redToBlue, greenFade, rainbow)
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-colours-1.png" width="600">
 </p>
 
-### Style text
+## Styles
 ```scala
 "text".style(Style.Bold)
 "text".color(Color.Red).style(Style.Bold)
@@ -582,7 +606,7 @@ Style.Bold ++ Style.Italic  // combine with ++
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/layoutz-styles-2.png" width="600">
 </p>
 
-## Draw charts and plots
+## Charts & plots
 
 ```
 plot        Series(points, label)
@@ -659,39 +683,24 @@ println(charts.render)
   <sub><a href="../demos/shots/AllCharts.scala">AllCharts.scala</a></sub>
 </p>
 
-## Build interactive apps
+## Interactive apps
 
-`LayoutzApp` follows the [Elm Architecture](https://guide.elm-lang.org/architecture/), and your view is just an Element.
+`LayoutzApp` follows the [Elm Architecture](https://guide.elm-lang.org/architecture/): your state is a value,
+`update` turns messages into new state, and `view` draws it.
 
 > [!NOTE]
-> `LayoutzApp` is currently JVM + Native only
+> `LayoutzApp` is JVM and Native only for now
 
 ```scala
 trait LayoutzApp[State, Message] {
   def init: (State, Cmd[Message])
   def update(msg: Message, state: State): (State, Cmd[Message])
   def subscriptions(state: State): Sub[Message]
-  def view(state: State): Element
+  def view(state: State): View[Message]   // a plain Element works too
 }
 ```
 
-Behind the scenes, three threads handle rendering (~50ms), timers and input. State changes go through `update` one at a
-time, and only the lines that changed get redrawn, so there's no flicker. You can tune it when you call `run`:
-
-```scala
-app.run(
-  tickIntervalMs   = 100,  // Subscription polling rate
-  renderIntervalMs = 50,   // Screen refresh rate
-  clearOnStart     = true,
-  clearOnExit      = true,
-  showQuitMessage  = false,
-  quitMessage      = "Ctrl+Q to quit",
-  quitKey          = Key.Ctrl('Q'),
-  alignment        = Alignment.Left
-)
-```
-
-If there's no command to run, `update` can just return the new state:
+When there's no command to run, `update` can return just the state:
 ```scala
 def update(msg: Msg, state: State) = msg match {
   case Increment => state.copy(count = state.count + 1)
@@ -699,7 +708,62 @@ def update(msg: Msg, state: State) = msg match {
 }
 ```
 
-### Handle keys
+[TileApp.scala](examples/TileApp.scala) puts most of what follows in one app: a tiling workspace of agent chats with
+animated splits, focus, a Ctrl-P fuzzy finder in a popup, and real shell commands. Run it with `make run-TileApp`.
+
+### Options
+Updates run one at a time. The screen is redrawn after them, at most once per `renderIntervalMs`, and only the cells
+that changed are written, all in one go, so nothing flickers. Full-screen apps use the terminal's alternate screen, so
+your shell and its scrollback come back untouched when the app quits. Tune it when you call `run`:
+
+```scala
+app.run(
+  tickIntervalMs   = 100,  // How often subscriptions are polled
+  renderIntervalMs = 16,   // Shortest time between frames (~60fps)
+  clearOnStart     = true, // Full screen; false draws inline, under what's already printed
+  clearOnExit      = true, // false leaves the last frame on screen
+  showQuitMessage  = false,
+  quitMessage      = "Ctrl+Q to quit",
+  quitKey          = Key.Ctrl('Q'),
+  alignment        = Alignment.Left
+)
+```
+
+### Resizing
+You often want views that keep their size at rest, but grow and shrink when the terminal resizes.
+
+This is why layoutz has the below functions on views.
+
+```
+view.fill                 // take the room the parent offers
+view.fillWidth            // only across, e.g. a full-width header
+view.fillHeight           // only down
+view.fixedWidth(20)       // exactly 20 wide: padded or cut
+view.fixedHeight(5)       // exactly 5 tall
+sized((w, h) => view)     // built from the room it gets, redrawn on resize
+view.renderIn(80, 24)     // render with 80x24 of room, like an app's view
+```
+
+```scala
+def view(m: Unit): View[Unit] =
+  row(
+    box("nav")("home", "logs", "plots").fixedWidth(12).fill,
+    box("wave")(sized(wave).fill).fill
+  ).fill
+
+def wave(w: Int, h: Int): Element = {
+  val points = (0 to (w / 3.0 / 0.05 + 0.5).toInt).map(i => (i * 0.05, math.sin(i * 0.05)))
+  plot(w - 6, h - 4, showOrigin = false)(Series(points, "sin").color(Color.Cyan))
+}
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/sizing-mini.gif" width="600">
+  <br>
+  <sub><a href="examples/SizingMini.scala">SizingMini.scala</a></sub>
+</p>
+
+### Keys
 ```scala
 /* Printable */
 Key.Char(c: Char)
@@ -708,6 +772,7 @@ Key.Char(c: Char)
 Key.Enter
 Key.Backspace
 Key.Tab
+Key.ShiftTab
 Key.Escape
 Key.Delete
 
@@ -726,13 +791,15 @@ Key.Ctrl(c: Char)        // Ctrl+A, Ctrl+S, etc.
 Key.Unknown(code: Int)   // Unrecognized input
 ```
 
-### Subscribe to time, files and HTTP
+### Subscriptions
 
 ```scala
 Sub.none                                           // No subscriptions
 Sub.onKeyPress { case Key.Char('q') => Some(Quit)  // Keyboard input
                  case _ => None }
+Sub.onFocus(name => msg)                           // Focus moved to a focusable
 Sub.time.everyMs(intervalMs, msg)                  // Periodic ticks
+Sub.time.everyFrame(t => msg)                      // Every frame, t in seconds, for animation
 Sub.file.watch(path, onChange)                     // File changes
 Sub.http.pollMs(url, intervalMs, onResponse)       // HTTP polling
 Sub.batch(sub1, sub2, ...)                         // Combine multiple
@@ -746,11 +813,18 @@ def subscriptions(state: State) = Sub.batch(
 )
 ```
 
-### Run commands
+`Sub.time.everyFrame` keeps time with the screen: each frame, `update` gets that frame's time, evenly spaced, and the
+frame is drawn once it's applied. Subscribe only while something moves, so an idle app stops waking up:
+```scala
+def subscriptions(m: Model) = if (m.settled) Sub.none else Sub.time.everyFrame(Frame(_))
+```
+
+### Commands
 
 ```scala
 Cmd.none                                         // No-op (default)
 Cmd.exit                                         // Exit the application
+Cmd.halt(code)                                   // Exit the process with this code
 Cmd.batch(cmd1, cmd2, ...)                       // Execute multiple commands
 Cmd.task(expr)(toMsg)                            // Async task, result as Either
 Cmd.fire(effect)                                 // Fire and forget
@@ -758,6 +832,7 @@ Cmd.afterMs(delayMs, msg)                        // One-shot delayed message
 Cmd.showCursor                                   // Show terminal cursor
 Cmd.hideCursor                                   // Hide terminal cursor
 Cmd.setTitle(title)                              // Set terminal window title
+Cmd.focus(name)                                  // Move focus to a focusable
 Cmd.file.read(path, onResult)                    // Read file
 Cmd.file.write(path, content, onResult)          // Write file
 Cmd.file.ls(path, onResult)                      // List directory
@@ -768,10 +843,234 @@ Cmd.clipboard.read(onResult)                     // Read clipboard
 Cmd.clipboard.write(content, onResult)           // Write clipboard
 ```
 
-## Ask for input with `Ask`
+### Mouse
+Mouse support usually means parsing escape codes and working out what's under the pointer.
 
-Writing a whole Elm-style app just to ask for a name or pick a file gets tedious. `Ask` gives you one-shot prompts,
-pickers and spinners instead:
+This is why layoutz has `onClick` and `onScroll`. Put them on any view, and clicks and scrolls come back as messages.
+The innermost view under the pointer that handles one gets it.
+
+```
+view.onClick(msg)               // left click
+view.onScroll(notches => msg)   // wheel: +1 per notch down, -1 up
+button("label", msg)            // clickable label
+view.clickAt(row, col)          // what a click would send, no tty
+view.scrollAt(1, row, col)      // what a wheel notch would send
+```
+
+This example is all there is to it:
+
+```scala
+import layoutz._
+
+object MouseMini extends LayoutzApp[Int, MouseMini.Msg] {
+
+  sealed trait Msg
+  case object Inc extends Msg
+  case object Dec extends Msg
+  case object Reset extends Msg
+
+  def init = (0, Cmd.none)
+
+  def update(msg: Msg, n: Int) = msg match {
+    case Inc   => n + 1
+    case Dec   => n - 1
+    case Reset => 0
+  }
+
+  def subscriptions(n: Int) = Sub.none
+
+  def view(n: Int): View[Msg] =
+    box("counter")(row(button("-", Dec), n.toString, button("+", Inc)))
+      .onScroll(d => if (d > 0) Dec else Inc)
+      .onClick(Reset)
+
+  def main(args: Array[String]): Unit = MouseMini.run
+}
+```
+
+In the gif, teal is a click and pink is a wheel notch over the number.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/mouse-mini.gif" width="300">
+  <br>
+  <sub><a href="examples/MouseMini.scala">MouseMini.scala</a></sub>
+</p>
+
+### Focus
+With several panes, you'd normally thread which one is focused through your state, and handle Tab in every `update`
+and `view`. This gets tedious... fast.
+
+This is why layoutz has `focusable`. Name a view and the runtime tracks focus for you: Tab and Shift-Tab cycle, a click
+focuses. A key goes to the focused view, then to `onKey`s outside every focusable, then to your `onKeyPress`.
+
+```
+view.focusable("logs")                    // can hold the keyboard: Tab, Shift-Tab, click
+view.focusStyle(_.border(Border.Double))  // only drawn while focused
+view.onKey { case Key.Down => msg }       // keys while focused
+Cmd.focus("logs")                         // move focus from update
+Sub.onFocus(Focused(_))                   // hear about it when focus moves
+view.pressKey(Key.Down, "logs")           // what a key would send, no tty
+view.focusOrder                           // the Tab order
+```
+
+<details>
+<summary>Code</summary>
+
+```scala
+import layoutz._
+
+object FocusApp extends LayoutzApp[FocusApp.Model, FocusApp.Msg] {
+
+  final case class Model(counts: Vector[Int], focus: String)
+
+  sealed trait Msg
+  final case class Add(i: Int, by: Int) extends Msg
+  final case class Next(i: Int) extends Msg
+  final case class Focused(name: String) extends Msg
+  case object Reset extends Msg
+
+  val names: Vector[String] = Vector("a", "b", "c")
+
+  def init = (Model(Vector(0, 0, 0), "a"), Cmd.none)
+
+  def update(msg: Msg, m: Model) = msg match {
+    case Add(i, by)    => (m.copy(counts = m.counts.updated(i, m.counts(i) + by)), Cmd.none)
+    case Next(i)       => (m, Cmd.focus(names((i + 1) % names.length)))
+    case Focused(name) => (m.copy(focus = name), Cmd.none)
+    case Reset         => (m.copy(counts = m.counts.map(_ => 0)), Cmd.none)
+  }
+
+  def subscriptions(m: Model) = Sub.onFocus(Focused(_))
+
+  def pane(i: Int, n: Int): View[Msg] =
+    box(names(i))(n.toString)
+      .fixedWidth(10)
+      .focusable(names(i))
+      .focusStyle(_.color(Color.Cyan).border(Border.Double))
+      .onKey {
+        case Key.Up    => Add(i, 1)
+        case Key.Down  => Add(i, -1)
+        case Key.Enter => Next(i)
+      }
+
+  def view(m: Model): View[Msg] =
+    layout(
+      row(m.counts.zipWithIndex.map { case (n, i) => pane(i, n) }: _*),
+      Text(s"focus: ${m.focus}").style(Style.Dim)
+    ).onKey { case Key.Char('r') => Reset }
+
+  def main(args: Array[String]): Unit = FocusApp.run
+}
+```
+
+</details>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-mini.gif" width="480">
+  <br>
+  <sub><a href="examples/FocusApp.scala">FocusApp.scala</a></sub>
+</p>
+
+And a slightly bigger one, with resizing:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/focus-resize.gif" width="600">
+  <br>
+  <sub><a href="examples/FocusDemo.scala">FocusDemo.scala</a></sub>
+</p>
+
+### Widgets
+Another common case is arrowing around a list, or scrolling through a log. The annoying part is keeping the cursor on
+screen, which depends on how tall the thing ended up, and `update` has no idea.
+
+This is why layoutz has `selectList` and `viewport`. They handle the keys, wheel and clicks, and work out their next
+state when they're drawn, once the size is known. It comes back in a message, so `update` just stores it.
+
+```
+selectList(list, Moved(_), Picked(_))(draw)  // arrows, PgUp/PgDn, wheel, click; Enter picks
+viewport(at, Scrolled(_))(views: _*)         // arrows, PgUp/PgDn, wheel, with a scrollbar
+SelectList(Seq("api", "worker"))             // a new list
+list.selected                                // Option[A]
+Viewport.Bottom                              // sticks to the bottom (or Viewport.Top)
+.fill, .fixedHeight(n)                       // room to scroll in
+```
+
+<details>
+<summary>Code</summary>
+
+```scala
+import layoutz._
+
+object PickerApp extends LayoutzApp[PickerApp.Model, PickerApp.Msg] {
+
+  final case class Model(words: SelectList[String], picked: Vector[String], log: Viewport)
+
+  sealed trait Msg
+  final case class Moved(to: SelectList[String]) extends Msg
+  final case class Picked(word: String) extends Msg
+  final case class Scrolled(to: Viewport) extends Msg
+
+  val nato: Seq[String] =
+    ("alfa bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike november " +
+      "oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu").split(' ').toSeq
+
+  def init = (Model(SelectList(nato), Vector.empty, Viewport.Bottom), Cmd.none)
+
+  def update(msg: Msg, m: Model) = msg match {
+    case Moved(to)    => m.copy(words = to)
+    case Picked(word) => m.copy(picked = m.picked :+ word)
+    case Scrolled(to) => m.copy(log = to)
+  }
+
+  def subscriptions(m: Model) = Sub.none
+
+  def pane(name: String, width: Int, body: View[Msg]): View[Msg] =
+    box(name)(body.fill)
+      .fixedWidth(width)
+      .fill
+      .focusable(name)
+      .focusStyle(_.color(Color.Cyan).border(Border.Double))
+
+  def pick(words: SelectList[String])(w: String): View[Msg] =
+    if (words.selected.contains(w)) Text(w).style(Style.Reverse) else Text(w)
+
+  def view(m: Model): View[Msg] =
+    row(
+      pane("nato", 16, selectList(m.words, Moved(_), Picked(_))(pick(m.words))),
+      pane("picked", 20, viewport(m.log, Scrolled(_))(m.picked.map(Text(_)): _*))
+    ).fixedHeight(9)
+
+  def main(args: Array[String]): Unit = PickerApp.run
+}
+```
+
+</details>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/widgets-mini.gif" width="480">
+  <br>
+  <sub><a href="examples/PickerApp.scala">PickerApp.scala</a></sub>
+</p>
+
+### Popups
+`overlay(base, top)` draws `top` centred over `base`, for popups and dialogs. Where it covers the base, it takes the
+clicks.
+```scala
+overlay(screen(m).style(Style.Dim), box("Quit?")(row(button("yes", Quit), button("no", Stay))))
+```
+
+### Components
+`mapMsg` lets a view with its own messages sit inside another:
+```scala
+def counter(n: Int): View[CounterMsg] = row(button("-", Dec), s" $n ", button("+", Inc))
+
+layout(counter(m.first).mapMsg(FirstCounter(_)), counter(m.second).mapMsg(SecondCounter(_)))
+```
+
+## Prompts
+
+A whole Elm-style app is too much just to ask for a name or pick a file. `Ask` gives you one-shot prompts, pickers
+and spinners instead:
 
 ```scala
 import layoutz._
@@ -808,7 +1107,7 @@ Ask.spin(label) { task }                 : A
 ```
 
 
-## Show progress with `loader`
+## Progress bars
 
 Wrap whatever you're looping over:
 
@@ -870,6 +1169,7 @@ You'll need [Mill](https://mill-build.org) and a JDK (11+).
 make test
 make compile
 make repl
+make bench   # rendering speed against JLine, Bubble Tea and ratatui, see bench/
 ```
 
 API suggestions are most welcome!

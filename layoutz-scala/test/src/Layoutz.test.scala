@@ -364,7 +364,7 @@ status: active"""
   }
 
   test("box with string content") {
-    val boxElement: Box = box()("heyya")
+    val boxElement: Box[Nothing] = box()("heyya")
 
     val expected = """┌───────┐
 │ heyya │
@@ -424,17 +424,14 @@ status: active"""
   test("HasBorder typeclass") {
     import HasBorder._
 
-    // Works with all bordered elements using typeclass method
     val myBox = box()("content").border(Border.Double)
     val myTable = table(Seq("A", "B"), Seq(Seq("1", "2"))).border(Border.Thick)
     val myCard = statusCard("Status", "OK").border(Border.Round)
     val myBanner = banner("Alert").border(Border.Single)
 
-    // Method syntax
     val box2 = box()("test").border(Border.Double)
     val table2 = table(Seq("X"), Seq(Seq("Y"))).border(Border.None)
 
-    // Generic function that works with any bordered element
     def makeThick[T: HasBorder](element: T): T =
       element.border(Border.Thick)
 
@@ -453,7 +450,7 @@ status: active"""
     val rendered = padded.render
     val lines = rendered.split('\n')
 
-    // Should have 2 empty lines before, content line, 2 empty lines after
+    /* 2 blank lines, the content, 2 blank lines */
     assert(lines.length == 5)
     assert(lines(2) == "  content  ")
   }
@@ -472,7 +469,6 @@ status: active"""
     assert(empty.width == 0)
     assert(empty.height == 1)
 
-    // Useful for conditional rendering
     val conditional: Element = if (false) "Hidden" else empty
     assert(conditional.render == "")
   }
@@ -518,7 +514,6 @@ status: active"""
   }
 
   test("horizontal rules") {
-    // Fluent API
     val rule1 = hr
     val rule2 = hr.width(20).char("=")
     val rule3 = hr.char("*")
@@ -527,7 +522,6 @@ status: active"""
     assert(rule2.render == "=" * 20)
     assert(rule3.render == "*" * 50)
 
-    // Test method chaining in different orders
     assert(hr.char("█").width(5).render == "█████")
     assert(hr.width(3).char("•").render == "•••")
   }
@@ -562,7 +556,7 @@ status: active"""
   }
 
   test("implicit string conversion") {
-    val result: Layout = layout("Simple text", "Another line")
+    val result: Layout[Nothing] = layout("Simple text", "Another line")
     val expected = """Simple text
 Another line"""
     assert(result.render == expected)
@@ -673,20 +667,15 @@ Third line"""
 
     assert(result == expected)
 
-    // Test basic properties
     assert(br.render == "\n")
     assert(br.width == 0)
     assert(br.height == 2)
 
-    // Test function call syntax
     val tripleBreak = br(3)
-    // br(3) creates Layout(List.fill(3)(LineBreak)) which renders as "\n\n\n\n"
-    // br(3) renders as 5 newlines
     assert(tripleBreak.render.length == 5)
     assert(tripleBreak.render == "\n\n\n\n\n")
     assert(tripleBreak.height == 6)
 
-    // Test edge cases
     assert(br(0).render == "")
     assert(br(1).render == "\n")
   }
@@ -704,12 +693,10 @@ Third line"""
     assert(space.width == 1)
     assert(space.height == 1)
 
-    // Test function call syntax
     val fiveSpaces = space(5)
     assert(fiveSpaces.render == "     ")
     assert(fiveSpaces.width == 5)
 
-    // Test edge cases
     assert(space(0).render == "")
     assert(space(1).render == " ")
   }
@@ -1056,7 +1043,6 @@ Longer line 2
     assert(rendered.contains("Introduction"))
     assert(rendered.contains("Content"))
 
-    // Check that lines aren't too long
     val lines = rendered.split('\n')
     val contentLines = lines.filter(line =>
       !line.contains("=") &&
@@ -1072,7 +1058,6 @@ Longer line 2
   }
 
   test("text justification") {
-    // Basic justification
     val text = "This is a test"
     val justified = justify(text, 20)
     val result = justified.render
@@ -1437,21 +1422,19 @@ Longer line 2
     assert(combined.contains("\u001b[31m"))
     assert(combined.contains("\u001b[1m"))
 
-    val multi = "Notice".style(Style.Bold).style(Style.Italic).render
-    assert(multi.contains("\u001b[1m"))
-    assert(multi.contains("\u001b[3m"))
+    assertEquals(
+      "Notice".style(Style.Bold).style(Style.Italic).render,
+      "\u001b[1;3mNotice\u001b[0m"
+    )
   }
 
   test("style concatenation with ++") {
-    val concat = "Text".style(Style.Bold ++ Style.Italic).render
-    assert(concat.contains("\u001b[1m"))
-    assert(concat.contains("\u001b[3m"))
+    assertEquals("Text".style(Style.Bold ++ Style.Italic).render, "\u001b[1;3mText\u001b[0m")
 
-    val triple =
-      "More".style(Style.Bold ++ Style.Italic ++ Style.Underline).render
-    assert(triple.contains("\u001b[1m"))
-    assert(triple.contains("\u001b[3m"))
-    assert(triple.contains("\u001b[4m"))
+    assertEquals(
+      "More".style(Style.Bold ++ Style.Italic ++ Style.Underline).render,
+      "\u001b[1;3;4mMore\u001b[0m"
+    )
   }
 
   test("extended colors") {

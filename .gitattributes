@@ -1,1 +1,10 @@
 layoutz-scala/examples/** linguist-documentation
+layoutz-scala/test/** linguist-documentation
+demos/** linguist-documentation
+# the OCaml port's demo executables, which sit beside its lib/ rather than in examples/
+layoutz-ocaml/*.ml linguist-documentation
+
+# The Scala port's terminal runtime is left out of the language bar, so Haskell leads it
+layoutz-scala/src-jvm-native/** linguist-detectable=false
+layoutz-scala/src-jvm/** linguist-detectable=false
+layoutz-scala/src-native/** linguist-detectable=false
