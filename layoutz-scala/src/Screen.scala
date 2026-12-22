@@ -367,7 +367,7 @@ private[layoutz] object Screen {
           case '_' if c == null => /* kitty graphics */
             if (uploads == null) uploads = new java.lang.StringBuilder
             uploads.append(s, i, end)
-          case _   => ()
+          case _ => ()
         }
         i = end
       } else {
@@ -649,9 +649,11 @@ private[layoutz] object Screen {
        * its image position from the cell before it; finish a wide character the run ends on */
       def flush(from0: Int, to0: Int): Unit = {
         var from = from0
-        while (from > 0 && {
+        while (
+          from > 0 && {
             val g = now.glyphAt(nb + from); g == Tail || g == Unicode.KITTY_PLACEHOLDER
-          }) from -= 1
+          }
+        ) from -= 1
         val to = if (to0 + 1 < nLen && now.glyphAt(nb + to0 + 1) == Tail) to0 + 1 else to0
         goto(y, from)
         var x = from

@@ -6,7 +6,16 @@ object AskProfile {
 
     def gap(): Unit = println()
 
-    val places = Seq("Bag End", "Bree", "Rivendell", "Erebor", "Edoras", "Lake-town", "Minas Tirith", "Hobbiton")
+    val places = Seq(
+      "Bag End",
+      "Bree",
+      "Rivendell",
+      "Erebor",
+      "Edoras",
+      "Lake-town",
+      "Minas Tirith",
+      "Hobbiton"
+    )
 
     val name = Ask.input("Name › ", placeholder = "anonymous"); gap()
     val role = Ask.choose("Role", Seq("Burglar", "Wizard", "King under the Mountain")); gap()

@@ -205,7 +205,7 @@ package object layoutz {
 
   /* String.split('\n') and split("\n", -1) without a regex, which Scala Native runs them through
    * at some 30x the cost */
-  private[layoutz] implicit class Lines(private val text: String) extends AnyVal {
+  implicit private[layoutz] class Lines(private val text: String) extends AnyVal {
     def splitLines: Array[String] = {
       if (text.indexOf('\n') < 0) return Array(text)
       val all = allLines
@@ -608,7 +608,7 @@ package object layoutz {
       val codes = style match {
         case combined: CombinedStyle =>
           combined.flatten.map(_.code).filter(_.nonEmpty).mkString(";")
-        case _                       => style.code
+        case _ => style.code
       }
       recolored(d, codes)
     }
