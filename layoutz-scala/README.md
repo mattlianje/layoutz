@@ -49,11 +49,10 @@ import layoutz._
 
 ## Core concepts
 - Everything you draw is a `View[M]`
-     - .render gives you back an ANSI String.
+     - `.render` gives you back an ANSI String.
 - `M` is the message a view sends when it's clicked or scrolled.
-- An `Element` is a `View` that sends no messages (`View[Nothing]`)
+- Elements are just Views that sends no messages (`View[Nothing]`)
 - Make a custom element that composes with the built-ins by extending Element
-- [`mapMsg`](#components) embeds a child view in its parent.
 
 ## Of note...
 - With LLMs, code that formats and pretty-prints is cheaper to write than ever...
