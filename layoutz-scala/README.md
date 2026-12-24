@@ -20,17 +20,18 @@ and inline or full-screen Elm-style TUIs in pure Scala (JVM, JS, Native)
 </p>
 
 ## Features
-- Zero dependencies
-- Scala 2.13, 3 (JVM, JS, Native)
-- Elm-style TUIs: mouse, focus, scrolling, resize
+- Scala 2.13, 3+ (JVM, JS, Native)
+- Extend Element and easily create new primitives
+     - (No component library limitations)
+- Elm-style TUIs
+- Mouse, focus, scrolling, resize
 - Layout primitives: tables, trees, lists
 - CJK widths
-- Colors, ANSI styles
+- Colors, ANSI styles, rich formatting
 - Terminal charts and plots
 - Widgets: text input, spinners, progress bars
 - Kitty graphics support
-- Built-in commands: file I/O, HTTP, clipboard
-- Custom elements: just extend `Element`
+- Built-in commands (file I/O, HTTP requests, clipboard handling)
 
 ## Installation
 [![Maven Central](https://img.shields.io/maven-central/v/xyz.matthieucourt/layoutz_3)](https://central.sonatype.com/artifact/xyz.matthieucourt/layoutz_3)
@@ -47,10 +48,11 @@ import layoutz._
 ```
 
 ## Core concepts
-- Everything you draw is a `View[M]`, and `.render` gives you back an ANSI String.
-- `M` is the message a view sends when it's [clicked](#mouse) or scrolled.
-- An `Element` is a `View` that sends no messages (`View[Nothing]`), like a plain table or box.
-- Make a custom element that composes with the built-ins by [extending `Element`](#custom-elements).
+- Everything you draw is a `View[M]`
+     - .render gives you back an ANSI String.
+- `M` is the message a view sends when it's clicked or scrolled.
+- An `Element` is a `View` that sends no messages (`View[Nothing]`)
+- Make a custom element that composes with the built-ins by extending Element
 - [`mapMsg`](#components) embeds a child view in its parent.
 
 ## Of note...
