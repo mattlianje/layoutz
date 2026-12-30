@@ -5,7 +5,7 @@ import sun.misc.{Signal, SignalHandler}
 
 /* The JVM has no public way to hear SIGWINCH. sun.misc.Signal is unofficial, but every JDK still
  * ships it */
-private[layoutz] object Resize {
+private object Resize {
   /* A no-op where there is no SIGWINCH, as on Windows */
   def onResize(action: () => Unit): () => Unit =
     Try {

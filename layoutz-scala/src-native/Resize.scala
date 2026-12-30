@@ -10,7 +10,7 @@ import scala.util.Try
 
 /* The self-pipe trick: a signal handler may not allocate or take locks, so ours only writes a
  * byte to a pipe, and a thread reading the other end runs the action. */
-private[layoutz] object Resize {
+private object Resize {
 
   /* Not POSIX, so not in posixlib; 28 on Linux, macOS and the BSDs */
   final private val SIGWINCH = 28

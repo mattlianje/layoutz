@@ -75,13 +75,13 @@ object Sized {
   private val DefaultHeight = 24
 }
 
-sealed abstract private[layoutz] class Axis {
+sealed abstract private class Axis {
   def sizeOf(d: Drawn[_]): Int
   def isFilledBy(f: Fill[_]): Boolean
   def fixedBy(f: Fixed[_]): Option[Int]
 }
 
-private[layoutz] object Axis {
+private object Axis {
   case object Across extends Axis {
     def sizeOf(d: Drawn[_]): Int = d.width
     def isFilledBy(f: Fill[_]): Boolean = f.across
@@ -95,7 +95,7 @@ private[layoutz] object Axis {
   }
 }
 
-private[layoutz] object Sizing {
+private object Sizing {
 
   /* Pad out to the whole room along the axes being filled */
   def claim[M](room: Room, d: Drawn[M]): Drawn[M] = {

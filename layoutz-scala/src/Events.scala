@@ -146,7 +146,7 @@ final case class WhenFocused[M](style: View[M] => View[M], element: View[M])
     copy(element = element.withBorder(border))
 }
 
-private[layoutz] object Focus {
+private object Focus {
 
   /* The focusable a view is, under colour, style, handlers and sizing */
   def nameOf(v: View[_]): Option[String] = v match {

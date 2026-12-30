@@ -50,8 +50,8 @@ import layoutz._
 ## Core concepts
 - Everything you draw is a `View[M]`
      - `.render` gives you back an ANSI String.
+     - Elements are just Views that sends no messages (`View[Nothing]`)
 - `M` is the message a view sends when it's clicked or scrolled.
-- Elements are just Views that sends no messages (`View[Nothing]`)
 - Make a custom element that composes with the built-ins by extending Element
 
 ## Of note...
@@ -63,7 +63,7 @@ import layoutz._
 - But at the end of the day, you can use **layoutz** merely to structure Strings (without any of the TUI stuff)
 
 ## Build TUIs
-Implement [LayoutzApp](#interactive-apps) and call `.run`:
+Implement **LayoutzApp** and call `.run`:
 ```scala
 trait LayoutzApp[State, Message] {
   def init: (State, Cmd[Message])
@@ -72,7 +72,6 @@ trait LayoutzApp[State, Message] {
   def view(state: State): View[Message]
 }
 ```
-Mouse, focus, scrolling, timers, file I/O, HTTP and the clipboard come built in.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/showcase-tour.gif" width="600">
@@ -712,6 +711,10 @@ def update(msg: Msg, state: State) = msg match {
 [TileApp.scala](examples/TileApp.scala) puts most of what follows in one app: a tiling workspace of agent chats with
 animated splits, focus, a Ctrl-P fuzzy finder in a popup, and real shell commands...
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile.gif" width="600">
+</p>
+
 ### Options
 These are the knobs you can turn on the runtime.
 
@@ -1058,8 +1061,15 @@ object PickerApp extends LayoutzApp[PickerApp.Model, PickerApp.Msg] {
 `overlay(base, top)` draws `top` centred over `base`, for popups and dialogs. Where it covers the base, it takes the
 clicks.
 ```scala
-overlay(screen(m).style(Style.Dim), box("Quit?")(row(button("yes", Quit), button("no", Stay))))
+overlay(
+  box("app")(Seq.fill(8)("The quick brown fox jumps over the lazy dog"): _*).style(Style.Dim),
+  box("Quit?")(row(button("yes", ()), button("no", ())))
+).putStrLn
 ```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/layoutz-scala/pix/overlay-scala.png" width="600">
+</p>
 
 ### Components
 `mapMsg` lets a view with its own messages sit inside another:

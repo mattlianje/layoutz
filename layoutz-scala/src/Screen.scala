@@ -1,24 +1,59 @@
 package layoutz
 
 /* A frame is a grid with one cell per terminal column. A wide character takes two cells (the
- * second is a Tail), and a combining mark goes in the cell before it
+ * second is a Tail), and a combining mark joins the cell before it
  *
- * Drawing a view only measures it. When the frame is shown, each view paints itself straight into
- * the grid, so no strings are built on the way... (except for the render and inline helpers)
+ * Drawing a view only measures it. Showing the frame paints each view straight into the grid
  *
- * It's low-level and a bit gnarly on purpose (ints for chars, re-used pens heavy use of vars etc etc...) and runs
- * runs for every cell of every frame, so it avoids allocating */
+ * It runs for every cell of every frame, so it's low-level on purpose and avoids allocating */
 private[layoutz] object Screen {
 
-  private val BoldDim = (1 << 1) | (1 << 2)
+  /* SGR codes: the numbers in ESC[...m */
+  private object Sgr {
+    final val Bold = 1
+    final val Dim = 2
+    final val Blink = 5
+    final val RapidBlink = 6
+    final val Strikethrough = 9 /* the last style with a flag bit */
 
-  /* flags: SGR n at bit n, 1 bold to 9 strikethrough. fg/bg: "" for the default. extra: the
+    final val NormalIntensity = 22 /* neither bold nor dim */
+    final val NotItalic = 23
+    final val NotUnderlined = 24
+    final val NotBlinking = 25
+    final val NotReversed = 27
+    final val NotHidden = 28
+    final val NotStrikethrough = 29
+    final val Not = 20 /* a Not code minus this is the style it undoes */
+
+    final val FgBlack = 30
+    final val FgWhite = 37
+    final val Fg = 38 /* then 5;n or 2;r;g;b */
+    final val DefaultFg = 39
+    final val BgBlack = 40
+    final val BgWhite = 47
+    final val Bg = 48 /* then 5;n or 2;r;g;b */
+    final val DefaultBg = 49
+    final val FgBrightBlack = 90
+    final val FgBrightWhite = 97
+    final val BgBrightBlack = 100
+    final val BgBrightWhite = 107
+
+    final val Palette = "5" /* 38;5;n */
+    final val Rgb = "2" /* 38;2;r;g;b */
+  }
+
+  final private val BoldDim = (1 << Sgr.Bold) | (1 << Sgr.Dim)
+  final private val Blinking = (1 << Sgr.Blink) | (1 << Sgr.RapidBlink)
+
+  /* flags: bit n for SGR n, 1 bold to 9 strikethrough. fg/bg: "" for the default. extra: the
    * parameters it doesn't model, verbatim */
   final case class Attr(flags: Int, fg: String, bg: String, extra: String) {
+
+    /* What the diff writes: a reset first, so it needn't know the pen before */
     lazy val sgr: String = {
       val sb = new StringBuilder(Ansi.CSI).append('0')
-      var n = 1
-      while (n <= 9) {
+      var n = Sgr.Bold
+      while (n <= Sgr.Strikethrough) {
         if ((flags & (1 << n)) != 0) sb.append(';').append(n)
         n += 1
       }
@@ -31,7 +66,7 @@ private[layoutz] object Screen {
     /* What `render` writes: the style bits, then fg, then bg */
     lazy val textSgr: String = {
       val sb = new java.lang.StringBuilder
-      val bits = (1 to 9).filter(n => (flags & (1 << n)) != 0)
+      val bits = (Sgr.Bold to Sgr.Strikethrough).filter(n => (flags & (1 << n)) != 0)
       if (bits.nonEmpty) sb.append(Ansi.CSI).append(bits.mkString(";")).append('m')
       Seq(fg, bg, extra).foreach(p => if (p.nonEmpty) sb.append(Ansi.CSI).append(p).append('m'))
       sb.toString
@@ -40,8 +75,8 @@ private[layoutz] object Screen {
 
   val Plain: Attr = Attr(0, "", "", "")
 
-  /* One Attr per pen, so cells compare by reference. Bounded: a gradient makes a new one per
-   * cell, and those are only ever compared by value */
+  /* Interned, so cells can compare pens with `eq`. Capped, as a gradient makes one per cell */
+  final private val MaxPens = 1024
   private val pens = new java.util.concurrent.ConcurrentHashMap[Attr, Attr]
 
   def pen(flags: Int, fg: String, bg: String, extra: String): Attr =
@@ -50,14 +85,15 @@ private[layoutz] object Screen {
       val a = Attr(flags, fg, bg, extra)
       val known = pens.get(a)
       if (known != null) known
-      else if (pens.size >= 1024) a
+      else if (pens.size >= MaxPens) a
       else {
         val raced = pens.putIfAbsent(a, a)
         if (raced == null) a else raced
       }
     }
 
-  /* Pens set from Plain, shared the same way. Bounded: a gradient could set a new one per cell */
+  /* The pen each parameter string gives from Plain. Capped for the same reason */
+  final private val MaxPensFromPlain = 256
   private val fromPlain = new java.util.concurrent.ConcurrentHashMap[String, Attr]
 
   def penFor(pen: Attr, params: String): Attr =
@@ -67,42 +103,57 @@ private[layoutz] object Screen {
       if (cached != null) cached
       else {
         val a = applySgr(Plain, params)
-        if (fromPlain.size < 256) fromPlain.putIfAbsent(params, a)
+        if (fromPlain.size < MaxPensFromPlain) fromPlain.putIfAbsent(params, a)
         a
       }
     }
 
   private def isDigits(s: String): Boolean = s.nonEmpty && s.forall(c => c >= '0' && c <= '9')
 
+  /* `pen` with an escape's parameters applied, e.g. "1;31". Empty or 0 resets */
   def applySgr(pen: Attr, params: String): Attr = {
     if (params.isEmpty || params == "0") return Plain
-    val ps = params.split(';')
+    val parts = params.split(';')
     var flags = pen.flags
     var fg = pen.fg
     var bg = pen.bg
     var extra = pen.extra
     def keep(p: String): Unit = extra = if (extra.isEmpty) p else s"$extra;$p"
     var i = 0
-    while (i < ps.length) {
-      val p = ps(i)
+    while (i < parts.length) {
+      val p = parts(i)
       if (p.isEmpty || p == "0") { flags = 0; fg = ""; bg = ""; extra = "" }
       else if (isDigits(p)) {
-        val n = Integer.parseInt(p)
-        if (n >= 1 && n <= 9) flags |= 1 << n
-        else if (n == 22) flags &= ~BoldDim
-        else if (n == 23 || n == 24 || n == 27 || n == 28 || n == 29) flags &= ~(1 << (n - 20))
-        else if (n == 25) flags &= ~((1 << 5) | (1 << 6))
-        else if ((n >= 30 && n <= 37) || (n >= 90 && n <= 97)) fg = p
-        else if (n == 39) fg = ""
-        else if ((n >= 40 && n <= 47) || (n >= 100 && n <= 107)) bg = p
-        else if (n == 49) bg = ""
-        else if ((n == 38 || n == 48) && i + 2 < ps.length && ps(i + 1) == "5") {
-          val v = s"$p;5;${ps(i + 2)}"
-          if (n == 38) fg = v else bg = v
+        val code = Integer.parseInt(p)
+        if (code >= Sgr.Bold && code <= Sgr.Strikethrough) flags |= 1 << code
+        else if (code == Sgr.NormalIntensity) flags &= ~BoldDim
+        else if (
+          code == Sgr.NotItalic || code == Sgr.NotUnderlined || code == Sgr.NotReversed ||
+          code == Sgr.NotHidden || code == Sgr.NotStrikethrough
+        ) flags &= ~(1 << (code - Sgr.Not))
+        else if (code == Sgr.NotBlinking) flags &= ~Blinking
+        else if (
+          (code >= Sgr.FgBlack && code <= Sgr.FgWhite) ||
+          (code >= Sgr.FgBrightBlack && code <= Sgr.FgBrightWhite)
+        ) fg = p
+        else if (code == Sgr.DefaultFg) fg = ""
+        else if (
+          (code >= Sgr.BgBlack && code <= Sgr.BgWhite) ||
+          (code >= Sgr.BgBrightBlack && code <= Sgr.BgBrightWhite)
+        ) bg = p
+        else if (code == Sgr.DefaultBg) bg = ""
+        else if (
+          (code == Sgr.Fg || code == Sgr.Bg) && i + 2 < parts.length &&
+          parts(i + 1) == Sgr.Palette
+        ) {
+          val colour = s"$p;5;${parts(i + 2)}"
+          if (code == Sgr.Fg) fg = colour else bg = colour
           i += 2
-        } else if ((n == 38 || n == 48) && i + 4 < ps.length && ps(i + 1) == "2") {
-          val v = s"$p;2;${ps(i + 2)};${ps(i + 3)};${ps(i + 4)}"
-          if (n == 38) fg = v else bg = v
+        } else if (
+          (code == Sgr.Fg || code == Sgr.Bg) && i + 4 < parts.length && parts(i + 1) == Sgr.Rgb
+        ) {
+          val colour = s"$p;2;${parts(i + 2)};${parts(i + 3)};${parts(i + 4)}"
+          if (code == Sgr.Fg) fg = colour else bg = colour
           i += 4
         } else keep(p)
       } else keep(p)
@@ -129,7 +180,13 @@ private[layoutz] object Screen {
   /* The right half of a wide character: past the last code point */
   final val Tail = 0x110000
 
-  /* A fresh grid is blank as it comes, with no filling: glyph 0 is a space, a null pen Plain */
+  /* DEL, just past printable ASCII */
+  final private val Delete = 127
+
+  /* The first code point that takes a surrogate pair */
+  final private val FirstSupplementary = 0x10000
+
+  /* A new grid is blank as it is: glyph 0 is a space, a null pen Plain */
   final class Canvas(val width: Int, val height: Int) {
     /* a code point, a Tail, 0 for a space, or -(n + 1) for clusters(n): a character and its
      * combining marks */
@@ -138,20 +195,20 @@ private[layoutz] object Screen {
     private[Screen] val clusters = new java.util.ArrayList[String]
     /* each row is blank from here on */
     private[Screen] val ends = new Array[Int](height)
-    /* painting is kept to rows top until bottom, and in each row to before width - cut(row) */
+    /* the clip: rows top until bottom, and in each row before width - cut(row) */
     private[Screen] var top = 0
     private[Screen] var bottom = height
     private val cut = new Array[Int](height)
-    /* no wide character yet, so nothing to blank half of */
+    /* no wide character yet, so writes needn't check for halves */
     private var wide = false
 
-    /* Blank again, as fresh, for the next frame */
+    /* Blank again for the next frame */
     def reset(): Unit = {
       var y = 0
       while (y < height) {
-        val b = y * width
-        java.util.Arrays.fill(glyph, b, b + ends(y), 0)
-        java.util.Arrays.fill(pen.asInstanceOf[Array[AnyRef]], b, b + ends(y), null)
+        val rowStart = y * width
+        java.util.Arrays.fill(glyph, rowStart, rowStart + ends(y), 0)
+        java.util.Arrays.fill(pen.asInstanceOf[Array[AnyRef]], rowStart, rowStart + ends(y), null)
         ends(y) = 0
         y += 1
       }
@@ -176,7 +233,7 @@ private[layoutz] object Screen {
       val g = glyphAt(i)
       if (g == Tail) ()
       else if (g < 0) out.append(clusters.get(-g - 1))
-      else if (g >= 0x10000) out.append(Character.toChars(g))
+      else if (g >= FirstSupplementary) out.append(Character.toChars(g))
       else out.append(g.toChar)
     }
 
@@ -196,7 +253,7 @@ private[layoutz] object Screen {
         if (x >= ends(y)) ends(y) = x + 1
       }
 
-    /* s(from until to), all printable ASCII, from x on */
+    /* s(from until to), all printable ASCII, from column x */
     def putAscii(s: String, from: Int, to: Int, x: Int, y: Int, a: Attr): Unit =
       if (wide) {
         var k = from
@@ -215,7 +272,7 @@ private[layoutz] object Screen {
         if (stop > ends(y)) ends(y) = stop
       }
 
-    /* cut in two by the edge, it's a space */
+    /* A two-cell character, or a space if the clip edge would cut it in half */
     def putWide(x: Int, y: Int, g: Int, a: Attr): Unit =
       if (inside(x, y)) {
         if (x + 1 >= width - cut(y)) put(x, y, ' ', Plain)
@@ -231,6 +288,7 @@ private[layoutz] object Screen {
 
     /* A one-row grid's cells, at x, y, under `outer` */
     def stamp(src: Canvas, x: Int, y: Int, outer: Attr): Unit = {
+      /* src's pen, and it under `outer`, redone only when it changes */
       var own: Attr = null
       var pen = outer
       var i = 0
@@ -243,6 +301,7 @@ private[layoutz] object Screen {
       }
     }
 
+    /* A combining mark, onto the character before x */
     def join(x: Int, y: Int, mark: String): Unit =
       if (x > 0 && inside(x - 1, y)) {
         var i = y * width + x - 1
@@ -259,9 +318,10 @@ private[layoutz] object Screen {
         val start = math.max(x, 0)
         val stop = math.min(x + n, width - cut(y))
         if (stop > start) {
-          val b = y * width
-          java.util.Arrays.fill(glyph, b + start, b + stop, ' ')
-          java.util.Arrays.fill(pen.asInstanceOf[Array[AnyRef]], b + start, b + stop, Plain)
+          val rowStart = y * width
+          java.util.Arrays.fill(glyph, rowStart + start, rowStart + stop, ' ')
+          java.util.Arrays
+            .fill(pen.asInstanceOf[Array[AnyRef]], rowStart + start, rowStart + stop, Plain)
           if (stop > ends(y)) ends(y) = stop
         }
       }
@@ -300,7 +360,7 @@ private[layoutz] object Screen {
   final class TextArt(s: String) extends Art {
     def paint(c: Canvas, x: Int, y: Int, outer: Attr): Unit = walk(s, c, x, y, outer, null, null)
 
-    /* Its first line read once, for a piece laid many times; null when marks join its cells.
+    /* Its first line, drawn once and stamped from then on; null when marks join its cells.
      * Pieces are shared between threads */
     @volatile private var line: Canvas = null
 
@@ -337,24 +397,27 @@ private[layoutz] object Screen {
     val n = s.length
     var y = 0
     var x = 0
+    /* where the last non-space cell ends; styled spaces count */
     var ink = 0
+    /* the pen from `s`'s own escapes, and it under `outer` */
     var own = Plain
     var pen = outer
     var i = 0
     while (i < n) {
       val ch = s.charAt(i)
-      if (ch >= ' ' && ch < 127) {
-        var j = i + 1
-        while (j < n && { val d = s.charAt(j); d >= ' ' && d < 127 }) j += 1
-        if (c != null) c.putAscii(s, i, j, x0 + x, y0 + y, pen)
-        if (!(own eq Plain)) ink = x + j - i
+      if (ch >= ' ' && ch < Delete) {
+        /* a run of printable ASCII, copied in one go */
+        var runEnd = i + 1
+        while (runEnd < n && { val d = s.charAt(runEnd); d >= ' ' && d < Delete }) runEnd += 1
+        if (c != null) c.putAscii(s, i, runEnd, x0 + x, y0 + y, pen)
+        if (!(own eq Plain)) ink = x + runEnd - i
         else {
-          var k = j - 1
-          while (k >= i && s.charAt(k) == ' ') k -= 1
-          if (k >= i) ink = x + k - i + 1
+          var last = runEnd - 1
+          while (last >= i && s.charAt(last) == ' ') last -= 1
+          if (last >= i) ink = x + last - i + 1
         }
-        x += j - i
-        i = j
+        x += runEnd - i
+        i = runEnd
       } else if (ch == '\n') {
         if (c == null) { widths(y) = x; inks(y) = ink }
         y += 1; x = 0; ink = 0; i += 1
@@ -373,15 +436,15 @@ private[layoutz] object Screen {
       } else {
         val pair = i + 1 < n && Character.isSurrogatePair(ch, s.charAt(i + 1))
         val cp = if (pair) Character.toCodePoint(ch, s.charAt(i + 1)) else ch.toInt
-        val cn = if (pair) 2 else 1
+        val chars = if (pair) 2 else 1
         /* tabs and strays: one column, as measured */
-        if (cp < 32 || cp == 127) {
+        if (cp < ' ' || cp == Delete) {
           if (c != null) c.put(x0 + x, y0 + y, ' ', pen)
           x += 1
           if (!(own eq Plain)) ink = x
         } else
           codePointWidth(cp) match {
-            case 0 => if (c != null) c.join(x0 + x, y0 + y, s.substring(i, i + cn))
+            case 0 => if (c != null) c.join(x0 + x, y0 + y, s.substring(i, i + chars))
             case 2 =>
               if (c != null) c.putWide(x0 + x, y0 + y, cp, pen)
               x += 2; ink = x
@@ -389,7 +452,7 @@ private[layoutz] object Screen {
               if (c != null) c.put(x0 + x, y0 + y, cp, pen)
               x += 1; ink = x
           }
-        i += cn
+        i += chars
       }
     }
     if (c == null) { widths(y) = x; inks(y) = ink }
@@ -430,7 +493,8 @@ private[layoutz] object Screen {
 
   /* ---- Containers ---- */
 
-  /* Borders and the like come up on every draw: measured once. Bounded, as titles can change */
+  /* Borders and the like come up on every draw: measured once. Capped, as titles can change */
+  final private val MaxPieces = 256
   private val pieces = new java.util.concurrent.ConcurrentHashMap[String, Drawn[Nothing]]
 
   def piece(s: String): Drawn[Nothing] = {
@@ -438,7 +502,7 @@ private[layoutz] object Screen {
     if (known != null) known
     else {
       val d = Drawn[Nothing](s)
-      if (pieces.size < 256) pieces.putIfAbsent(s, d)
+      if (pieces.size < MaxPieces) pieces.putIfAbsent(s, d)
       d
     }
   }
@@ -629,38 +693,42 @@ private[layoutz] object Screen {
 
     var y = 0
     while (y < rowCount) {
-      val oLen = if (y < oldRows) old.ends(y) else 0
-      val nLen = if (y < now.height) now.ends(y) else 0
-      val common = math.min(oLen, nLen)
-      val ob = if (y < oldRows) y * old.width else 0
-      val nb = y * now.width
+      val oldEnd = if (y < oldRows) old.ends(y) else 0
+      val newEnd = if (y < now.height) now.ends(y) else 0
+      /* only these columns can be unchanged */
+      val common = math.min(oldEnd, newEnd)
+      val oldRow = if (y < oldRows) y * old.width else 0
+      val newRow = y * now.width
 
       def same(x: Int) = {
-        val og = old.glyphAt(ob + x)
-        val ng = now.glyphAt(nb + x)
-        (if (og >= 0) og == ng else ng < 0 && old.textAt(ob + x) == now.textAt(nb + x)) && {
-          val oa = old.penAt(ob + x)
-          val na = now.penAt(nb + x)
-          (oa eq na) || oa == na
+        val oldGlyph = old.glyphAt(oldRow + x)
+        val newGlyph = now.glyphAt(newRow + x)
+        val sameText =
+          if (oldGlyph >= 0) oldGlyph == newGlyph
+          else newGlyph < 0 && old.textAt(oldRow + x) == now.textAt(newRow + x)
+        sameText && {
+          val oldPen = old.penAt(oldRow + x)
+          val newPen = now.penAt(newRow + x)
+          (oldPen eq newPen) || oldPen == newPen
         }
       }
 
       /* Never start on the right half of a wide character, or on a kitty placeholder that takes
        * its image position from the cell before it; finish a wide character the run ends on */
-      def flush(from0: Int, to0: Int): Unit = {
-        var from = from0
+      def flush(first: Int, last: Int): Unit = {
+        var from = first
         while (
           from > 0 && {
-            val g = now.glyphAt(nb + from); g == Tail || g == Unicode.KITTY_PLACEHOLDER
+            val g = now.glyphAt(newRow + from); g == Tail || g == Unicode.KITTY_PLACEHOLDER
           }
         ) from -= 1
-        val to = if (to0 + 1 < nLen && now.glyphAt(nb + to0 + 1) == Tail) to0 + 1 else to0
+        val to = if (last + 1 < newEnd && now.glyphAt(newRow + last + 1) == Tail) last + 1 else last
         goto(y, from)
         var x = from
         while (x <= to) {
-          val a = now.penAt(nb + x)
+          val a = now.penAt(newRow + x)
           if (!((a eq pen) || a == pen)) { out.append(a.sgr); pen = a }
-          now.append(out, nb + x)
+          now.append(out, newRow + x)
           x += 1
         }
       }
@@ -669,7 +737,7 @@ private[layoutz] object Screen {
       var x = 0
       var runStart = -1
       var runEnd = -1
-      while (x < nLen) {
+      while (x < newEnd) {
         if (x >= common || !same(x)) {
           if (runStart >= 0 && x - runEnd - 1 <= MaxGap) runEnd = x
           else {
@@ -681,8 +749,9 @@ private[layoutz] object Screen {
       }
       if (runStart >= 0) flush(runStart, runEnd)
 
-      if (nLen < oLen) {
-        goto(y, nLen)
+      /* the row got shorter: clear the rest */
+      if (newEnd < oldEnd) {
+        goto(y, newEnd)
         if (pen != Plain) { out.append(Plain.sgr); pen = Plain }
         out.append(Ansi.CSI).append('K')
       }

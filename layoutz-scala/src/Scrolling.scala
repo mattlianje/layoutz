@@ -77,7 +77,7 @@ final class SelectListOf[A, B](list: SelectList[A], moved: SelectList[A] => B, p
   }
 }
 
-private[layoutz] object Scrolling {
+private object Scrolling {
   val RowsPerNotch = 3
   val RowsPerPage = 10
 

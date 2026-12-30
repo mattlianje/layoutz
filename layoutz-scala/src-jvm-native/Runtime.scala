@@ -230,7 +230,7 @@ object Alignment {
   case object Right extends Alignment
 }
 
-private[layoutz] case class RuntimeConfig(
+private case class RuntimeConfig(
     tickIntervalMs: Long,
     renderIntervalMs: Long,
     quitKey: Key,
@@ -548,7 +548,7 @@ trait LayoutzApp[State, Message] {
   }
 }
 
-private[layoutz] object LayoutzRuntime {
+private object LayoutzRuntime {
 
   def run[S, M](
       app: LayoutzApp[S, M],
@@ -1197,7 +1197,7 @@ private[layoutz] object LayoutzRuntime {
 /** Visual preset for [[loader]]. Controls the bar glyphs and color for bounded loaders, and the
   * spinner frames + color for streaming loaders.
   */
-final private[layoutz] case class LoaderStyle(
+final private case class LoaderStyle(
     fill: Char = '█',
     empty: Char = '░',
     open: String = "",
@@ -1208,7 +1208,7 @@ final private[layoutz] case class LoaderStyle(
     color: Color = Color.Cyan
 )
 
-private[layoutz] object LoaderStyle {
+private object LoaderStyle {
   /* Smooth gradient blocks `████▊░░░` (default). */
   val Blocks = LoaderStyle(smooth = true, spinner = SpinnerStyle.Grow)
 
@@ -1313,7 +1313,7 @@ object loader {
   private def paint(c: Color, s: String): String = if (c == Color.NoColor) s else c(s).render
   private def dimStr(s: String): String = Text(s).style(Style.Dim).render
 
-  private[layoutz] def renderBar(style: LoaderStyle, progress: Double, width: Int): String = {
+  private def renderBar(style: LoaderStyle, progress: Double, width: Int): String = {
     val p = math.max(0.0, math.min(1.0, progress))
     val exact = p * width
     val filled = exact.toInt

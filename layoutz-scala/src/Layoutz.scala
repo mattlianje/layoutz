@@ -191,7 +191,7 @@ package object layoutz {
     val TERTIARY_IDEOGRAPHS = (0x30000, 0x3ffff)
   }
 
-  private[layoutz] def textWidth(text: String): Int = {
+  private def textWidth(text: String): Int = {
     var widest = 0
     var start = 0
     while (start < text.length) {
