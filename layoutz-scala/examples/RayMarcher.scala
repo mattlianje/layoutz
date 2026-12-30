@@ -262,4 +262,4 @@ object RayMarcher extends LayoutzApp[RayState, RayMsg]:
 
 object RayMarcherRunner:
   def main(args: Array[String]): Unit =
-    RayMarcher.run(quitKey = Key.Ctrl('Q'))
+    RayMarcher.run(quitKeys = Seq(Key.Ctrl('Q')))

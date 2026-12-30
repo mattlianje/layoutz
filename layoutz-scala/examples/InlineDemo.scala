@@ -51,7 +51,7 @@ object InlineDemo {
     println("now watch this:")
     Thread.sleep(800)
     println()
-    Loader.run(clearOnStart = false, clearOnExit = false, showQuitMessage = false)
+    Loader.run(inline = true, clearOnExit = false, showQuitMessage = false)
     Thread.sleep(600)
     println()
     println("back to normal output")

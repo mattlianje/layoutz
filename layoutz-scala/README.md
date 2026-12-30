@@ -722,17 +722,18 @@ Full-screen apps use the terminal's alternate screen, so
 your shell and its scrollback come back untouched when the app quits.
 
 ```scala
-app.run(
-  tickIntervalMs   = 100,  // How often subscriptions are polled
-  renderIntervalMs = 16,   // Shortest time between frames (~60fps)
-  clearOnStart     = true, // Full screen; false draws inline, under what's already printed
-  clearOnExit      = true, // false leaves the last frame on screen
-  showQuitMessage  = false,
-  quitMessage      = "Ctrl+Q to quit",
-  quitKey          = Key.Ctrl('Q'),
-  alignment        = Alignment.Left
+val last: State = app.run(
+  inline          = false,              // true draws under what's already printed, no alternate screen
+  quitKeys        = Seq(Key.Ctrl('Q')), // any of these ends the app
+  maxFps          = 60,                 // frame cap; changes in between share one frame
+  clearOnExit     = true,               // false leaves the last frame on screen
+  showQuitMessage = false,
+  quitMessage     = "Ctrl+Q to quit",
+  alignment       = Alignment.Left
 )
 ```
+
+`run` returns the model the app ended with, so a script can carry on with what the user picked.
 
 ### Resizing
 You often want views that keep their size at rest, but grow and shrink when the terminal resizes.

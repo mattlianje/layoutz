@@ -95,7 +95,7 @@ object LoadingAppRunner {
   def main(args: Array[String]): Unit = {
     LoadingApp.run(
       showQuitMessage = false,
-      clearOnStart = false,
+      inline = true,
       clearOnExit = false,
       alignment = Alignment.Center
     )

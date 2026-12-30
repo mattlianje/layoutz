@@ -18,7 +18,7 @@ object TileApp {
 
   def main(args: Array[String]): Unit =
     new TileApp(if (args.contains("--stacked")) Dir.Stacked else Dir.Beside)
-      .run(quitKey = Key.Ctrl('D'))
+      .run(quitKeys = Seq(Key.Ctrl('D')))
 
   /* ---- Tiling ---- */
 

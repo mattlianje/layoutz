@@ -343,12 +343,11 @@ class RuntimeSpecs extends munit.FunSuite {
     assert(afterIncrement.count == 1)
 
     val config = RuntimeConfig(
-      tickIntervalMs = 50,
-      renderIntervalMs = 10,
-      quitKey = Key.Ctrl('Q'),
+      inline = true,
+      quitKeys = Seq(Key.Ctrl('Q')),
+      maxFps = 100,
       showQuitMessage = false,
       quitMessage = "",
-      clearOnStart = false,
       clearOnExit = false,
       alignment = Alignment.Left
     )
@@ -416,7 +415,7 @@ class RuntimeSpecs extends munit.FunSuite {
     t.queueInput("\u001b[<4;6;2M") // shift-click: ignored
     t.queueInput(17) // Ctrl-Q
 
-    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    val config = RuntimeConfig(false, Seq(Key.Ctrl('Q')), 100, false, "", false, Alignment.Left)
     assert(LayoutzRuntime.run(Clicky, config, Some(t)).isRight)
 
     import scala.jdk.CollectionConverters._
@@ -461,7 +460,7 @@ class RuntimeSpecs extends munit.FunSuite {
     t.queueInput("x")
     t.queueInput(17) // Ctrl-Q
 
-    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    val config = RuntimeConfig(false, Seq(Key.Ctrl('Q')), 100, false, "", false, Alignment.Left)
     assert(LayoutzRuntime.run(Logs, config, Some(t)).isRight)
 
     import scala.jdk.CollectionConverters._
@@ -502,7 +501,7 @@ class RuntimeSpecs extends munit.FunSuite {
     t.queueInput("n\u001b[A") // Cmd.focus("a"), Up
     t.queueInput(17) // Ctrl-Q
 
-    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    val config = RuntimeConfig(false, Seq(Key.Ctrl('Q')), 100, false, "", false, Alignment.Left)
     assert(LayoutzRuntime.run(Panes, config, Some(t)).isRight)
 
     import scala.jdk.CollectionConverters._
@@ -545,7 +544,7 @@ class RuntimeSpecs extends munit.FunSuite {
         17
       }
     }
-    val config = RuntimeConfig(10, 10, Key.Ctrl('Q'), false, "", true, false, Alignment.Left)
+    val config = RuntimeConfig(false, Seq(Key.Ctrl('Q')), 100, false, "", false, Alignment.Left)
     assert(LayoutzRuntime.run(Anim, config, Some(t)).isRight)
 
     import scala.jdk.CollectionConverters._

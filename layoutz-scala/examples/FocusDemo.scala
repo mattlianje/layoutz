@@ -112,5 +112,5 @@ object FocusDemo extends LayoutzApp[FocusDemo.Model, FocusDemo.Msg] {
     )
   }
 
-  def main(args: Array[String]): Unit = FocusDemo.run(quitKey = Key.Escape)
+  def main(args: Array[String]): Unit = FocusDemo.run(quitKeys = Seq(Key.Escape))
 }

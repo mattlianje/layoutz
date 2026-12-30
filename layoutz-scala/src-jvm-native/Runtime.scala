@@ -231,12 +231,11 @@ object Alignment {
 }
 
 private case class RuntimeConfig(
-    tickIntervalMs: Long,
-    renderIntervalMs: Long,
-    quitKey: Key,
+    inline: Boolean,
+    quitKeys: Seq[Key],
+    maxFps: Int,
     showQuitMessage: Boolean,
     quitMessage: String,
-    clearOnStart: Boolean,
     clearOnExit: Boolean,
     alignment: Alignment
 )
@@ -520,31 +519,35 @@ trait LayoutzApp[State, Message] {
   def subscriptions(state: State): Sub[Message]
   def view(state: State): View[Message]
 
-  def run: Unit = run()
+  def run: State = run()
 
+  /* Returns the model the app ended with */
   def run(
-      tickIntervalMs: Long = 100,
-      renderIntervalMs: Long = 16,
-      quitKey: Key = Key.Ctrl('Q'),
+      inline: Boolean = false,
+      quitKeys: Seq[Key] = Seq(Key.Ctrl('Q')),
+      maxFps: Int = 60,
       showQuitMessage: Boolean = false,
       quitMessage: String = "Press Ctrl+Q to quit",
-      clearOnStart: Boolean = true,
       clearOnExit: Boolean = true,
       alignment: Alignment = Alignment.Left,
       terminal: Option[Terminal] = None,
       executionContext: Option[ExecutionContext] = None
-  ): Unit = {
+  ): State = {
     val config = RuntimeConfig(
-      tickIntervalMs,
-      renderIntervalMs,
-      quitKey,
+      inline,
+      quitKeys,
+      maxFps,
       showQuitMessage,
       quitMessage,
-      clearOnStart,
       clearOnExit,
       alignment
     )
-    LayoutzRuntime.run(this, config, terminal, executionContext)
+    LayoutzRuntime.run(this, config, terminal, executionContext) match {
+      case Right(state)                => state
+      case Left(TerminalError(msg, c)) => throw new IllegalStateException(msg, c.orNull)
+      case Left(RenderError(msg, c))   => throw new IllegalStateException(msg, c.orNull)
+      case Left(InputError(msg, c))    => throw new IllegalStateException(msg, c.orNull)
+    }
   }
 }
 
@@ -555,7 +558,7 @@ private object LayoutzRuntime {
       config: RuntimeConfig,
       terminal: Option[Terminal] = None,
       executionContext: Option[ExecutionContext] = None
-  ): Either[RuntimeError, Unit] =
+  ): Either[RuntimeError, S] =
     terminal.orElse(SttyTerminal.create().toOption) match {
       case Some(t) =>
         Right(
@@ -588,7 +591,7 @@ private object LayoutzRuntime {
 
     /* Full screen draws on the alternate screen and diffs cell by cell; inline rewrites its rows
      * under whatever was printed before it */
-    private val fullScreen = config.clearOnStart
+    private val fullScreen = !config.inline
 
     /* Read before the input thread starts, then from its replies to the probe sent on resize */
     @volatile private var termRows = 0
@@ -665,7 +668,7 @@ private object LayoutzRuntime {
       "layoutz-cleanup"
     )
 
-    def run(): Unit = {
+    def run(): State = {
       initialize()
       java.lang.Runtime.getRuntime.addShutdownHook(shutdownHook)
       val renderThread = new Thread(() => runRenderLoop(), "LayoutzRender")
@@ -687,6 +690,7 @@ private object LayoutzRuntime {
         try java.lang.Runtime.getRuntime.removeShutdownHook(shutdownHook)
         catch { case _: Throwable => () }
       }
+      stateLock.synchronized(currentState)
     }
 
     private def initialize(): Unit = {
@@ -881,10 +885,10 @@ private object LayoutzRuntime {
       case Alignment.Right  => math.max(0, cols - width)
     }
 
-    /* Draws when something changed, at most once per renderIntervalMs; changes in between share
+    /* Draws when something changed, at most maxFps times a second; changes in between share
      * the next frame. A frame that wrote nothing doesn't count */
     private def runRenderLoop(): Unit = {
-      val frameNs = math.max(1L, config.renderIntervalMs) * 1000000L
+      val frameNs = 1000000000L / math.max(1, config.maxFps)
       var due = Option.empty[Long]
       while (shouldContinue) {
         val frames = getSubs.collect { case OnFrame(f) => f }
@@ -1157,7 +1161,7 @@ private object LayoutzRuntime {
                 termCols = cols
                 resized.set(true)
                 markDirty()
-              case InputEvent.KeyIn(key) if key == config.quitKey =>
+              case InputEvent.KeyIn(key) if config.quitKeys.contains(key) =>
                 stop()
               case InputEvent.KeyIn(key) =>
                 val frame = currentFrame()
@@ -1410,14 +1414,15 @@ object loader {
 
   private def spawn[S, M](app: LayoutzApp[S, M]): Thread = {
     val t = new Thread(
-      () =>
+      () => {
         app.run(
-          tickIntervalMs = 60,
-          renderIntervalMs = 60,
+          inline = true,
+          maxFps = 16,
           showQuitMessage = false,
-          clearOnStart = false,
           clearOnExit = false
-        ),
+        )
+        ()
+      },
       "layoutz-loader"
     )
     t.setDaemon(true)
