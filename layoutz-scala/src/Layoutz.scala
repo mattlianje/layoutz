@@ -413,8 +413,7 @@ package object layoutz {
     total
   }
 
-  /** Flatten multiline elements to single line for components that need single-line content
-    */
+  /* Flatten multiline elements to single line for components that need single-line content */
   private def flattenToSingleLine(element: Element): String = {
     val r = element.render
     if (r.indexOf('\n') < 0) r else r.splitLines.mkString(" ")
@@ -423,7 +422,7 @@ package object layoutz {
   sealed trait Color {
     def code: String
 
-    /* The foreground code's background twin: 3x to 4x, 9x to 10x, 38;… to 48;… */
+    /* The foreground code's background twin: 3x to 4x, 9x to 10x, 38 - 48 ... */
     def bgCode: String = code match {
       case ""                       => ""
       case c if c.startsWith("38;") => "48" + c.drop(2)
