@@ -128,7 +128,7 @@ val n = Ask.spin("Awaking Smaug…") { Thread.sleep(1500); 42 }
 </p>
 
 ## Performance
-layoutz is fast and nimble (2X faster than Rust's Ratatui and 21X faster than Go's Ratatui at painting). Full methodology and benches in
+layoutz is fast and nimble (2X faster than Rust's Ratatui and 21X faster than Go's BubbleTea at painting). Full methodology and benches in
 [bench/](bench/README.md).
 
 <p align="center">
