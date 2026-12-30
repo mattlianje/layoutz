@@ -31,9 +31,9 @@ object ClipboardApp extends LayoutzApp[ClipState, Msg] {
     case _             => None
   }
 
-  def view(state: ClipState) = layout(
+  def view(state: ClipState) = vstack(
     section("Clipboard Demo")(
-      layout(
+      vstack(
         kv("Status" -> state.status),
         box("Content")(wrap(state.content, 60)).border(Border.Round)
       )

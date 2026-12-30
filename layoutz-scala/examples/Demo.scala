@@ -17,7 +17,7 @@ object ReadmeDemo {
 
   /** * Nest, compose, combine them **
     */
-  val d = layout(
+  val d = vstack(
     row(
       underlineColored("^", Color.BrightMagenta)("Layoutz").style(Style.Bold),
       "... A Small Demo (ちいさい)"
@@ -28,7 +28,7 @@ object ReadmeDemo {
       statusCard("CPU", "23%").border(Border.Thick).color(Color.BrightYellow),
       t,
       section("Pugilists")(
-        layout(
+        vstack(
           kv("Kazushi" -> "Sakuraba", "Jet 李連杰" -> "Li", "Rory" -> "MacDonald"),
           tightRow((0 to 255 by 12).map { i =>
             val r = if (i < 128) i * 2 else 255;
@@ -40,7 +40,7 @@ object ReadmeDemo {
       )
     ),
     row(
-      layout(
+      vstack(
         box("Wrapped")(
           wrap("Where there is a will ... Water x Necessaries", 20)
         )

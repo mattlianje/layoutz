@@ -47,9 +47,9 @@ object SimpleFormExample extends LayoutzApp[SimpleFormState, SimpleFormMsg] {
       })
   }
 
-  def view(state: SimpleFormState) = layout(
+  def view(state: SimpleFormState) = vstack(
     section("📝 Simple Form")(
-      layout(
+      vstack(
         textInput(
           "Name",
           state.name,

@@ -14,10 +14,10 @@ class EventsSpecs extends munit.FunSuite {
   /* ---- these only need to compile: message types inferred through String => Text ---- */
 
   val plain: Element =
-    layout("a", box("t")("x", "y").border(Border.Double), kv("k" -> "v"))
+    vstack("a", box("t")("x", "y").border(Border.Double), kv("k" -> "v"))
   val mixed: View[Msg] =
-    layout("title", row(button("-", Dec), "0", button("+", Inc)))
-  def view(n: Int): View[Msg] = layout(
+    vstack("title", row(button("-", Dec), "0", button("+", Inc)))
+  def view(n: Int): View[Msg] = vstack(
     "Counter",
     box("c")(s"n = $n", button("+", Inc)).border(Border.Round),
     Text("hi").color(Color.Red).center(),
@@ -27,7 +27,7 @@ class EventsSpecs extends munit.FunSuite {
   val borderUnderColor: View[Msg] =
     box("x")("a").color(Color.Red).border(Border.Thick).onClick(Inc)
   val stringRows: Element = table(Seq("A", "B"), Seq(Seq("1", "2")))
-  val legacyApp: Element = layout(Seq("a", "b"): _*)
+  val legacyApp: Element = vstack(Seq("a", "b"): _*)
   val focusStyled: View[Msg] =
     box("a")("x").focusable("a").focusStyle(_.color(Color.Cyan).border(Border.Double))
   val borderAnyView: View[Msg] = button("x", Inc).focusStyle(_.border(Border.Double))
@@ -66,7 +66,7 @@ class EventsSpecs extends munit.FunSuite {
   }
 
   test("layout stacks children top to bottom") {
-    val v = layout("title", "sub\ntitle", button("a", Inc))
+    val v = vstack("title", "sub\ntitle", button("a", Inc))
     same(v)
     assertEquals(v.clickAt(3, 0), Some(Inc))
     assertEquals(v.clickAt(2, 0), None)
@@ -99,7 +99,7 @@ class EventsSpecs extends munit.FunSuite {
   }
 
   test("auto-centred buttons stay centred and clickable") {
-    val v = layout(
+    val v = vstack(
       "wide line here",
       button("x", Inc).center(),
       Text("y").center().onClick(Dec)
@@ -188,7 +188,7 @@ class EventsSpecs extends munit.FunSuite {
     box(name)("x").focusable(name).onKey { case Key.Up => msg }
 
   test("focusables in screen order") {
-    val v = layout(row(pane("a", Inc), pane("b", Dec)), pane("c", Inc))
+    val v = vstack(row(pane("a", Inc), pane("b", Dec)), pane("c", Inc))
     assertEquals(v.focusOrder, List("a", "b", "c"))
     assertEquals(plain.focusOrder, Nil)
   }
@@ -211,7 +211,7 @@ class EventsSpecs extends munit.FunSuite {
   }
 
   test("keys the focused view doesn't take go to handlers outside every focusable") {
-    val v = layout(pane("a", Inc)).onKey {
+    val v = vstack(pane("a", Inc)).onKey {
       case Key.Up        => Dec
       case Key.Char('r') => Wheel(0)
     }
@@ -255,7 +255,7 @@ class EventsSpecs extends munit.FunSuite {
   }
 
   test("a focusable auto-centred view stays centred") {
-    val v = layout("wide line here", Text("y").center().focusable("y"))
+    val v = vstack("wide line here", Text("y").center().focusable("y"))
     assertEquals(v.render.split('\n')(1), "       y      ")
     assertEquals(v.focusOrder, List("y"))
   }
@@ -263,7 +263,7 @@ class EventsSpecs extends munit.FunSuite {
   /* ---- overlay ---- */
 
   test("overlay centres the top view and its clicks win where it covers") {
-    val v = overlay(layout("abcdefg", "hijklmn", "opqrstu").onClick(Dec), Text("x").onClick(Inc))
+    val v = overlay(vstack("abcdefg", "hijklmn", "opqrstu").onClick(Dec), Text("x").onClick(Inc))
     same(v)
     assertEquals(v.render, "abcdefg\nhijxlmn\nopqrstu")
     assertEquals(v.clickAt(1, 3), Some(Inc))
@@ -282,14 +282,14 @@ class EventsSpecs extends munit.FunSuite {
   }
 
   test("a top bigger than the base is cut to it, regions included") {
-    val v = overlay(Text("ab"), layout(button("wide", Inc), "more"))
+    val v = overlay(Text("ab"), vstack(button("wide", Inc), "more"))
     assertEquals(v.render.replaceAll("\u001b\\[[0-9;]*m", ""), " w")
     assertEquals(v.clickAt(0, 1), Some(Inc))
     assertEquals(v.clickAt(0, 2), None)
   }
 
   test("an overlay takes its size from the base, filling as it fills") {
-    val v = layout(Text("head"), overlay(box()(Text("x")).fill, Text("pop")), Text("foot"))
+    val v = vstack(Text("head"), overlay(box()(Text("x")).fill, Text("pop")), Text("foot"))
     assertEquals(
       v.renderIn(9, 6).split('\n').toList,
       List("head", "┌───────┐", "│ xpop  │", "│       │", "└───────┘", "foot")

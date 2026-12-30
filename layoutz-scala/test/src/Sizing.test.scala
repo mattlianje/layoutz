@@ -57,14 +57,14 @@ class SizingSpecs extends munit.FunSuite {
 
   test("fill children share what a stack leaves, pushing the rest down") {
     assertEquals(
-      lines(layout(Text("top"), Text("mid").fill, Text("footer")).fill.renderIn(10, 5)),
+      lines(vstack(Text("top"), Text("mid").fill, Text("footer")).fill.renderIn(10, 5)),
       List("top       ", "mid       ", "          ", "          ", "footer    ")
     )
   }
 
   test("fillWidth stretches across without taking height; plain children keep their size") {
     assertEquals(
-      lines(layout(box()(Text("Title")).fillWidth, Text("body"), hr.fillWidth).fill.renderIn(
+      lines(vstack(box()(Text("Title")).fillWidth, Text("body"), hr.fillWidth).fill.renderIn(
         12,
         6
       )),
@@ -99,7 +99,7 @@ class SizingSpecs extends munit.FunSuite {
 
   test("auto-centred children centre in the width a stack fills") {
     assertEquals(
-      lines(layout(Text("ab").center(), Text("wide")).fillWidth.renderIn(10, 3)),
+      lines(vstack(Text("ab").center(), Text("wide")).fillWidth.renderIn(10, 3)),
       List("    ab    ", "wide      ")
     )
   }
@@ -124,7 +124,7 @@ class SizingSpecs extends munit.FunSuite {
 
   test("a fill takes its room and no more: what doesn't fit doesn't push its neighbours") {
     assertEquals(
-      lines(layout(layout(Text("1"), Text("2"), Text("3")).fill, Text("end")).fill.renderIn(3, 3)),
+      lines(vstack(vstack(Text("1"), Text("2"), Text("3")).fill, Text("end")).fill.renderIn(3, 3)),
       List("1  ", "2  ", "end")
     )
   }
@@ -135,7 +135,7 @@ class SizingSpecs extends munit.FunSuite {
     assertEquals(lines(Text("x").fixedWidth(3).fixedHeight(2).render), List("x  ", "   "))
     assertEquals(Text("abcdef").fixedWidth(3).render, "abc")
     assertEquals(
-      lines(layout(Text("a"), Text("b"), Text("c")).fixedHeight(2).render),
+      lines(vstack(Text("a"), Text("b"), Text("c")).fixedHeight(2).render),
       List("a", "b")
     )
     assertEquals(
@@ -196,8 +196,8 @@ class SizingSpecs extends munit.FunSuite {
       table(Seq(Text("a")), Seq(Seq(Text("x")))).border(Border.Double),
       row(Text("a\n\n"), box()(Text("b")), Text(s"$wide  ")),
       row(box()(Text("x")).color(Color.Green), Text("y").style(Style.Bold)).gap(3),
-      layout(Text("x").color(Color.Red), row(Text("a"), Text("b")).colorBg(Color.Blue)),
-      layout(Text("a\n\n"), Text(""), Text("\n"), box()(Text(wide)))
+      vstack(Text("x").color(Color.Red), row(Text("a"), Text("b")).colorBg(Color.Blue)),
+      vstack(Text("a\n\n"), Text(""), Text("\n"), box()(Text(wide)))
     )
     views.foreach { v =>
       val d = v.draw(Room(30, 10))

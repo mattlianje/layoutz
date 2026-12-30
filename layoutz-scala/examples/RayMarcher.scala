@@ -220,13 +220,13 @@ object RayMarcher extends LayoutzApp[RayState, RayMsg]:
     val sparkData = s.frameNs.map(ns => (ns / 1e6).max(0.1))
 
     columns(
-      layout(
+      vstack(
         "Ray Marcher".style(Style.Bold).color(Color.BrightCyan),
         fb
       ),
       box("Camera")(
         leftAlign(
-          layout(
+          vstack(
             kv(
               "θ"    -> f"${s.theta % (2 * math.Pi)}%.2f",
               "φ"    -> f"${s.phi}%.2f",
@@ -248,7 +248,7 @@ object RayMarcher extends LayoutzApp[RayState, RayMsg]:
             spinner("scene", s.tick / 3, SpinnerStyle.Earth).color(Color.BrightGreen),
             spinner("light", s.tick / 2, SpinnerStyle.Moon).color(Color.BrightYellow),
             br,
-            layout(
+            vstack(
               "←→↑↓  orbit".color(Color.BrightYellow),
               "+/-    zoom".color(Color.BrightYellow),
               "m      shape".color(Color.BrightYellow),

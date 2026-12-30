@@ -37,7 +37,7 @@ object FocusApp extends LayoutzApp[FocusApp.Model, FocusApp.Msg] {
       }
 
   def view(m: Model): View[Msg] =
-    layout(
+    vstack(
       row(m.counts.zipWithIndex.map { case (n, i) => pane(i, n) }: _*),
       Text(s"focus: ${m.focus}").style(Style.Dim)
     ).onKey { case Key.Char('r') => Reset }

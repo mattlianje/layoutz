@@ -26,7 +26,7 @@ object ApiPoller extends LayoutzApp[ApiState, Msg] {
       case None      => wrap(state.response, 60).color(Color.BrightGreen)
     }
 
-    layout(
+    vstack(
       underlineColored("~", Color.BrightCyan)("API Poller").style(Style.Bold),
       kv("Endpoint" -> apiUrl, "Last Update" -> state.lastUpdate).color(Color.BrightBlue),
       box("Response")(display).border(Border.Round),

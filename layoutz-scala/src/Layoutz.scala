@@ -2581,10 +2581,10 @@ package object layoutz {
     * @return
     *   a Layout containing all elements stacked vertically
     */
-  def layout[M](elements: View[M]*): Layout[M] = Layout(elements)
+  def vstack[M](elements: View[M]*): Layout[M] = Layout(elements)
 
-  /* Alias for [[layout]] */
-  def vstack[M](elements: View[M]*): Layout[M] = layout(elements: _*)
+  @deprecated("Use vstack instead", "0.9.0")
+  def layout[M](elements: View[M]*): Layout[M] = vstack(elements: _*)
 
   /** Create a titled section with default separator (=).
     *

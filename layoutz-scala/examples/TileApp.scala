@@ -451,7 +451,7 @@ final class TileApp(firstSplit: TileApp.Dir) extends LayoutzApp[TileApp.Model, T
   }
 
   def view(m: Model): View[Msg] = sized[Msg] { (w, h) =>
-    val tiles = layout(drawTiling(pane(m), w, h - 1, m.tiling), statusBar(m, w))
+    val tiles = vstack(drawTiling(pane(m), w, h - 1, m.tiling), statusBar(m, w))
     m.palette.fold(tiles)(p => overlay(tiles.style(Style.Dim), paletteView(m, w, p)))
   }.fill
 
@@ -474,7 +474,7 @@ final class TileApp(firstSplit: TileApp.Dir) extends LayoutzApp[TileApp.Model, T
         val k = cut(c, h)
         if (k == 0) row(hidden(a), drawTiling(pane, w, h, b)).gap(0)
         else if (k == h) row(drawTiling(pane, w, h, a), hidden(b)).gap(0)
-        else layout(drawTiling(pane, w, k, a), drawTiling(pane, w, h - k, b))
+        else vstack(drawTiling(pane, w, k, a), drawTiling(pane, w, h - k, b))
     }
   }
 

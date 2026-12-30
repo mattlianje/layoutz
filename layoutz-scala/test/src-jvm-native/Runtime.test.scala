@@ -48,7 +48,7 @@ class RuntimeSpecs extends munit.FunSuite {
         case Key.Char('-') => Some("dec")
         case _             => None
       }
-      def view(state: Int): Element = layout(
+      def view(state: Int): Element = vstack(
         s"Count: $state",
         "Press +/- to change"
       )
@@ -267,7 +267,7 @@ class RuntimeSpecs extends munit.FunSuite {
         case _             => None
       }
 
-      def view(state: TestState): Element = layout(
+      def view(state: TestState): Element = vstack(
         s"Value: ${state.value}",
         s"Message: ${state.message}"
       )
@@ -323,7 +323,7 @@ class RuntimeSpecs extends munit.FunSuite {
         case Key.Char('-') => Some(Decrement)
         case _             => None
       }
-      def view(state: CounterState): Element = layout(s"Count: ${state.count}")
+      def view(state: CounterState): Element = vstack(s"Count: ${state.count}")
     }
 
     val mockTerminal = new MockTerminal()
@@ -404,7 +404,7 @@ class RuntimeSpecs extends munit.FunSuite {
       }
       def subscriptions(n: Int) = Sub.none
       def view(n: Int): View[Msg] =
-        layout(s"Count: $n", row(button("-", Dec), button("+", Inc))).onScroll(Wheel(_))
+        vstack(s"Count: $n", row(button("-", Dec), button("+", Inc))).onScroll(Wheel(_))
     }
 
     val t = new GatedTerminal()
@@ -448,7 +448,7 @@ class RuntimeSpecs extends munit.FunSuite {
         case _             => None
       }
       def view(at: Viewport): View[Msg] =
-        layout(
+        vstack(
           Text("Logs"),
           viewport(at, Moved(_))((1 to 20).map(i => Text(s"line $i")): _*).fill
         )

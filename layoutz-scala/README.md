@@ -246,14 +246,14 @@ row("Left", "Middle", "Right")
 row("Left", "Middle", "Right").gap(3)
 // Left   Middle   Right
 
-columns(layout("A", "B"), layout("C", "D"))
+columns(vstack("A", "B"), vstack("C", "D"))
 // A  C
 // B  D
 ```
 
 #### Spacing & rules
 ```scala
-layout("Line 1", br, "Line 2")
+vstack("Line 1", br, "Line 2")
 
 hr                         // ──────────────...
 hr.char("~")               // custom char
@@ -294,7 +294,7 @@ empty
 // Custom
 // ══════
 
-layout(
+vstack(
   "Ooops!",
   row("val result: Int = ", underline("^")("getString()")),
   "Expected Int, found String"
@@ -501,7 +501,7 @@ case class User(name: String, role: String)
 val users = Seq(User("Alice", "Admin"), User("Bob", "User"), User("Tom", "User"))
 
 section("Users by Role")(
-  layout(
+  vstack(
     users.groupBy(_.role).map { case (role, roleUsers) =>
       box(role)(ul(roleUsers.map(u => Text(u.name)): _*))
     }.toSeq: _*
@@ -572,7 +572,7 @@ val rainbow   = tightRow((0 to 255 by 8).map { i =>
   "█".color(Color.True(r, g, b))
 }: _*)
 
-layout(palette, redToBlue, greenFade, rainbow)
+vstack(palette, redToBlue, greenFade, rainbow)
 ```
 
 <p align="center">
@@ -956,7 +956,7 @@ object FocusApp extends LayoutzApp[FocusApp.Model, FocusApp.Msg] {
       }
 
   def view(m: Model): View[Msg] =
-    layout(
+    vstack(
       row(m.counts.zipWithIndex.map { case (n, i) => pane(i, n) }: _*),
       Text(s"focus: ${m.focus}").style(Style.Dim)
     ).onKey { case Key.Char('r') => Reset }
@@ -1066,7 +1066,7 @@ overlay(screen(m).style(Style.Dim), box("Quit?")(row(button("yes", Quit), button
 ```scala
 def counter(n: Int): View[CounterMsg] = row(button("-", Dec), s" $n ", button("+", Inc))
 
-layout(counter(m.first).mapMsg(FirstCounter(_)), counter(m.second).mapMsg(SecondCounter(_)))
+vstack(counter(m.first).mapMsg(FirstCounter(_)), counter(m.second).mapMsg(SecondCounter(_)))
 ```
 
 ## Prompts

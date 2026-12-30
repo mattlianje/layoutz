@@ -34,7 +34,7 @@ object InlineDemo {
         } else "░".color(Color.BrightBlack)
       }
       val pct = f"${state.progress * 100}%.0f%%"
-      layout(
+      vstack(
         rowTight(bar: _*),
         s"Linking... $pct".color(Color.BrightCyan)
       )

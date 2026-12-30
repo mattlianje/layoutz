@@ -105,7 +105,7 @@ class ScrollingSpecs extends munit.FunSuite {
 
   test("a viewport fills its share of a stack") {
     val v =
-      layout(Text("Logs"), viewport(Viewport.Bottom, Moved(_))(log: _*).fill, Text("footer")).fill
+      vstack(Text("Logs"), viewport(Viewport.Bottom, Moved(_))(log: _*).fill, Text("footer")).fill
     assertEquals(
       lines(v.renderIn(9, 5)),
       List("Logs     ", "line 8  │", "line 9  │", "line 10 █", "footer   ")

@@ -218,10 +218,10 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
       case 5 => sceneChartsPlots(state)
       case 6 => sceneBarChartsSparklines(state)
       case 7 => sceneSelectionsHeatmap(state)
-      case _ => layout("Unknown scene")
+      case _ => vstack("Unknown scene")
     }
     val footer = renderFooter(state)
-    leftAlign(layout(header, br, content, br, footer), sceneWidth)
+    leftAlign(vstack(header, br, content, br, footer), sceneWidth)
   }
 
   private def renderHeader(state: ShowcaseState): Element = {
@@ -234,7 +234,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
     val dashCount = math.max(3, sceneWidth - prefix.length - suffix.length)
     val dashes = "─" * dashCount
 
-    layout(
+    vstack(
       br,
       rowTight(
         " ─── ".color(Color.BrightBlack),
@@ -276,7 +276,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
     val bounds = Seq((0.0, 0.0), (0.0, 12.0))
 
     columns(
-      layout(
+      vstack(
         "Trajectory".color(Color.BrightYellow),
         plot(width = 35, height = 12)(
           Series(trailPoints, "ball").color(Color.BrightCyan),
@@ -285,7 +285,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
       ),
       box("Physics")(
         leftAlign(
-          layout(
+          vstack(
             kv(
               "gravity"  -> gLabel,
               "velocity" -> velLabel,
@@ -350,7 +350,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
         leftAlign(inputLine, boxW),
         br,
         leftAlign(
-          layout(
+          vstack(
             "Items:".style(Style.Bold),
             itemList
           ),
@@ -359,7 +359,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
       ).border(Border.Round).color(Color.BrightCyan),
       box("Stats")(
         leftAlign(
-          layout(
+          vstack(
             rowTight(
               "Total items: ",
               state.items.length.toString.color(Color.BrightCyan).style(Style.Bold)
@@ -410,7 +410,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
       box(name)(leftAlign(name, 8)).border(style).color(c)
     }: _*)
 
-    layout(
+    vstack(
       "Border Styles".style(Style.Bold).color(Color.BrightYellow),
       borderRow1,
       borderRow2,
@@ -457,7 +457,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
     else
       "none selected".color(Color.BrightBlack)
 
-    layout(
+    vstack(
       table(
         Seq[Element](
           "Service".style(Style.Bold),
@@ -491,14 +491,14 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
     val lineLabel = f"0.5x $sign ${math.abs(intercept)}%.1f"
 
     columns(
-      layout(
+      vstack(
         s"sin(x) & y = $lineLabel  [+/- to shift]".color(Color.BrightYellow),
         plot(width = 35, height = 12)(
           Series(sinPoints, "sin(x)").color(Color.BrightCyan),
           Series(linePoints, "linear").color(Color.BrightYellow)
         )
       ),
-      layout(
+      vstack(
         "Revenue Share".color(Color.BrightYellow),
         pie(width = 30, height = 8)(
           Slice(45, "Product").color(Color.BrightCyan),
@@ -565,11 +565,11 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
     }
 
     columns(
-      layout(
+      vstack(
         "Live Signal".color(Color.BrightYellow),
         sparkline(sparkData).color(Color.BrightCyan)
       ),
-      layout(
+      vstack(
         s"$modeName  [Tab to cycle]".color(Color.BrightYellow),
         chartElement
       )
@@ -643,7 +643,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
       fb,
       box("Camera")(
         leftAlign(
-          layout(
+          vstack(
             kv(
               "θ"    -> f"${state.rayTheta % (2 * math.Pi)}%.2f",
               "φ"    -> f"${state.rayPhi}%.2f",
@@ -653,7 +653,7 @@ object ShowcaseApp extends LayoutzApp[ShowcaseState, ShowcaseMsg] {
             spinner("render", state.tick / 2, SpinnerStyle.Dots).color(Color.BrightCyan),
             spinner("light", state.tick / 2, SpinnerStyle.Moon).color(Color.BrightYellow),
             br,
-            layout(
+            vstack(
               "wasd   orbit".color(Color.BrightYellow),
               "+/-    zoom".color(Color.BrightYellow),
               "Space  shape".color(Color.BrightYellow)

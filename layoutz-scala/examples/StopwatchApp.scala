@@ -35,7 +35,7 @@ object StopwatchApp extends LayoutzApp[TimerState, Msg] {
     val statusColor = if (state.running) Color.BrightGreen else Color.BrightYellow
     val statusText = if (state.running) "RUNNING" else "PAUSED"
 
-    layout(
+    vstack(
       underlineColored("=", Color.BrightCyan)("Stopwatch").style(Style.Bold),
       "",
       box("Time")(

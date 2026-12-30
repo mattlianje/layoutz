@@ -33,7 +33,7 @@ object SideEffectApp extends LayoutzApp[TaskState, Msg] {
     case _             => None
   }
 
-  def view(state: TaskState) = layout(
+  def view(state: TaskState) = vstack(
     section("Side Effect Demo")(
       kv("Status" -> state.status, "Count" -> state.count.toString)
     ),

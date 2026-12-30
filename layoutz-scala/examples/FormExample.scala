@@ -94,9 +94,9 @@ object FormExample extends LayoutzApp[FormState, FormMsg] {
 
   def view(state: FormState) =
     if (state.submitted) {
-      layout(
+      vstack(
         section("✓ Form Submitted")(
-          layout(
+          vstack(
             s"Name: ${state.name}",
             s"Mood: ${moods(state.mood)}",
             s"Letters: ${state.selectedLetters.toSeq.sorted.map(i => letters(i)).mkString(", ")}",
@@ -105,9 +105,9 @@ object FormExample extends LayoutzApp[FormState, FormMsg] {
         )
       )
     } else {
-      layout(
+      vstack(
         section("📝 User Survey")(
-          layout(
+          vstack(
             textInput(
               "What's your name?",
               state.name,

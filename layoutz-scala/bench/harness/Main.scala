@@ -118,7 +118,7 @@ object Main {
 
   private def report(results: Seq[(String, Results)]): String = {
     import layoutz._
-    layout(
+    vstack(
       setup,
       br,
       table(headers.map(Text(_)), tableRows(results).map(_.map(Text(_)))),

@@ -25,7 +25,7 @@ object FileViewer extends LayoutzApp[FileState, Msg] {
       case None      => wrap(state.content, 60)
     }
 
-    layout(
+    vstack(
       underlineColored("=", Color.BrightMagenta)("File Viewer").style(Style.Bold),
       kv("File" -> filename).color(Color.BrightBlue),
       box("Content")(display).border(Border.Round),

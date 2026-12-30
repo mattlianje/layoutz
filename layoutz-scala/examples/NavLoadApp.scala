@@ -363,8 +363,8 @@ object NavLoadApp extends LayoutzApp[NavLoadState, NavLoadMessage] {
           active = durationActive
         ),
         br,
-        layout("Type letters for name, digits for duration"),
-        layout("Press Tab to add, Esc to cancel")
+        vstack("Type letters for name, digits for duration"),
+        vstack("Press Tab to add, Esc to cancel")
       )
     } else if (state.isLoading) {
       val currentSpinner = spinner(
@@ -377,13 +377,13 @@ object NavLoadApp extends LayoutzApp[NavLoadState, NavLoadMessage] {
       val timeElapsed = state.elapsedTime / 1000.0
       val timeText = f"Elapsed: $timeElapsed%.1f seconds"
 
-      layout(
+      vstack(
         currentSpinner,
         progressBar,
         timeText
       )
     } else {
-      layout(state.message)
+      vstack(state.message)
     }
 
     val simpleStats = {
@@ -392,13 +392,13 @@ object NavLoadApp extends LayoutzApp[NavLoadState, NavLoadMessage] {
       val completionPercentage =
         if (totalTasks > 0) (totalCompleted * 100) / totalTasks else 0
 
-      layout(
+      vstack(
         s"Progress: $totalCompleted/$totalTasks tasks ($completionPercentage%)",
         if (totalCompleted == totalTasks) "🎉 All tasks completed!" else ""
       )
     }
 
-    layout(
+    vstack(
       section("Task Navigator")(
         Layout(taskList)
       ),

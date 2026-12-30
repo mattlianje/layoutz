@@ -29,7 +29,7 @@ object MultiMonitor extends LayoutzApp[MonitorState, Msg] {
     Sub.http.pollMs("https://jsonplaceholder.typicode.com/posts/1", 6000, PlaceholderResp)
   )
 
-  def view(state: MonitorState) = layout(
+  def view(state: MonitorState) = vstack(
     underlineColored("~", Color.BrightGreen)("Multi-API Monitor").style(Style.Bold),
     br,
     table(

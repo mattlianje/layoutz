@@ -73,12 +73,12 @@ object FocusDemo extends LayoutzApp[FocusDemo.Model, FocusDemo.Msg] {
       sized((w, h) => paceChart(p, w, h)).fill
     )
 
-    layout(
+    vstack(
       Text("layoutz · focus demo").style(Style.Bold),
       row(
         box("fighters")(selectList(m.fighters, Moved(_), Picked(_))(item).fill)
           .fixedWidth(22).fill.focusable("fighters").focusStyle(highlight),
-        layout(
+        vstack(
           box("strikes/min · 3 rounds")(pace).fixedHeight(13).fill,
           box(s"fight log · $name")(
             viewport(m.log, Scrolled(_))(fightLog(name).map(Text(_)): _*).fill

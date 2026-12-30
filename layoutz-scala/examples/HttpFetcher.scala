@@ -29,7 +29,7 @@ object HttpFetcher extends LayoutzApp[FetchState, Msg] {
     val status: Element = if (state.loading) spinner("Fetching", state.count % 10)
     else Text(s"Fetched ${state.count} times")
 
-    layout(
+    vstack(
       underlineColored("=", Color.BrightCyan)("HTTP Fetcher").style(Style.Bold),
       box("Zen Quote")(wrap(state.data, 50)).border(Border.Round).color(Color.BrightGreen),
       status,

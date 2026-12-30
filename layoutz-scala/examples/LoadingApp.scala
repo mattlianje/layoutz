@@ -75,7 +75,7 @@ object LoadingApp extends LayoutzApp[LoadingState, LoadingMsg] {
 
     val pct = (state.progress * 100).toInt
 
-    layout(
+    vstack(
       br,
       Text("Build Progress"),
       Text("─" * 30),

@@ -3,7 +3,7 @@ package layoutz
 class LayoutzSpecs extends munit.FunSuite {
 
   test("basic layout composition") {
-    val result = layout(
+    val result = vstack(
       section("Config") {
         kv("env" -> "prod", "region" -> "us-east-1")
       }
@@ -44,7 +44,7 @@ status: active"""
 
   test("row pads CJK lines by display width") {
     val left = kv("桜庭和志" -> "Sakuraba", "Gegard" -> "Mousasi", "李連杰" -> "Jet Li")
-    val lines = row(left, layout("|", "|", "|")).render.split('\n')
+    val lines = row(left, vstack("|", "|", "|")).render.split('\n')
 
     assert(lines.map(_.width).distinct.length == 1)
   }
@@ -323,7 +323,7 @@ status: active"""
   }
 
   test("status cards in row layout") {
-    val result = layout(
+    val result = vstack(
       row(
         statusCard("Jobs", "✔ 132"),
         statusCard("Errors", "✘ 7"),
@@ -483,7 +483,7 @@ status: active"""
   }
 
   test("complex dashboard layout") {
-    val dashboard = layout(
+    val dashboard = vstack(
       section("System Status")(
         row(
           statusCard("CPU", "45%"),
@@ -499,7 +499,7 @@ status: active"""
         )
       ),
       section("Performance")(
-        layout(
+        vstack(
           inlineBar("API Response", 0.89),
           inlineBar("Database", 0.67),
           inlineBar("Cache Hit", 0.92)
@@ -556,20 +556,20 @@ status: active"""
   }
 
   test("implicit string conversion") {
-    val result: Layout[Nothing] = layout("Simple text", "Another line")
+    val result: Layout[Nothing] = vstack("Simple text", "Another line")
     val expected = """Simple text
 Another line"""
     assert(result.render == expected)
   }
 
-  test("vstack is an alias for layout") {
-    assert(vstack("a", row("b", "c")) == layout("a", row("b", "c")))
+  test("layout is a deprecated alias for vstack") {
+    assert(layout("a", row("b", "c")) == vstack("a", row("b", "c")))
   }
 
   test("nested sections") {
-    val result = layout(
+    val result = vstack(
       section("Database") {
-        layout(
+        vstack(
           kv("Host" -> "localhost", "Port" -> "5432"),
           ul("Connected", "Healthy", "Low latency")
         )
@@ -702,7 +702,7 @@ Third line"""
   }
 
   test("multiplied elements in layouts") {
-    val spaced = layout(
+    val spaced = vstack(
       "First line",
       br(2),
       "After double break",
@@ -932,7 +932,7 @@ Longer line 2
   }
 
   test("complex list combinations") {
-    val complexLayout = layout(
+    val complexLayout = vstack(
       underline("=")("My Lists"),
       ol(
         "Ordered item 1",
@@ -977,7 +977,7 @@ Longer line 2
   }
 
   test("alignment combinations") {
-    val demo = layout(
+    val demo = vstack(
       center("TITLE", 20),
       leftAlign("Left side", 20),
       rightAlign("Right side", 20)
@@ -1021,7 +1021,7 @@ Longer line 2
   }
 
   test("text wrapping in complex layouts") {
-    val article = layout(
+    val article = vstack(
       center("ARTICLE TITLE", 40),
       hr.width(40).char("="),
       section("Introduction")(
@@ -1132,7 +1132,7 @@ Longer line 2
   }
 
   test("justification in complex layouts") {
-    val document = layout(
+    val document = vstack(
       center("JUSTIFIED DOCUMENT", 40),
       hr.width(40).char("═"),
       section("Paragraph 1")(
@@ -1216,7 +1216,7 @@ Longer line 2
     assert(singleElement.render == "[SINGLE] One line")
 
     val layoutElement = margin("[LAYOUT]")(
-      layout(
+      vstack(
         "First line",
         "Second line"
       )
@@ -1270,7 +1270,7 @@ Longer line 2
   test("user example - nested margins work correctly") {
     val userExample = margin("[INFO]")(
       row("yo", "man", "what"),
-      layout(
+      vstack(
         margin("[ERROR]")(
           row(
             statusCard("API", "LIVE").border(Border.Double),
@@ -1390,7 +1390,7 @@ Longer line 2
     assert(single.contains("[ERROR]"))
 
     val multi =
-      marginColor("[INFO]", Color.BrightCyan)(layout("L1", "L2", "L3")).render
+      marginColor("[INFO]", Color.BrightCyan)(vstack("L1", "L2", "L3")).render
     multi
       .split('\n')
       .foreach(line =>

@@ -218,7 +218,7 @@ object SimpleGame extends LayoutzApp[GameState, GameMessage] {
       Text(row)
     }
 
-    val stats = layout(
+    val stats = vstack(
       s"Score: ${state.score}",
       s"Lives: ${"💖" * state.lives}",
       s"Level: ${state.level}",
@@ -227,17 +227,17 @@ object SimpleGame extends LayoutzApp[GameState, GameMessage] {
 
     val gameOverSection = if (state.gameOver) {
       section("💀 Game Over")(
-        layout(
+        vstack(
           s"Final Score: ${state.score}",
           s"Reached Level: ${state.level}",
           "Press R to restart!"
         )
       )
     } else {
-      layout("")
+      vstack("")
     }
 
-    layout(
+    vstack(
       section("🎮 Gem Collector")(
         Layout(gameBoard.toList)
       ),
@@ -245,7 +245,7 @@ object SimpleGame extends LayoutzApp[GameState, GameMessage] {
       section("Stats")(stats),
       br,
       section("Status")(
-        layout(state.message)
+        vstack(state.message)
       ),
       gameOverSection,
       br,
