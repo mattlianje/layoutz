@@ -708,8 +708,8 @@ def update(msg: Msg, state: State) = msg match {
 }
 ```
 
-[TileApp.scala](examples/TileApp.scala) puts most of what follows in one app: a tiling workspace of agent chats with
-animated splits, focus, a Ctrl-P fuzzy finder in a popup, and real shell commands...
+[TileApp.scala](examples/TileApp.scala) shows you pretty much all you can do in terms of fanciness with a LayoutzApp
+and a few hundred lines of code.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/mattlianje/layoutz/refs/heads/master/demos/tile.gif" width="600">
