@@ -55,12 +55,12 @@ import layoutz._
 - Make a custom element that composes with the built-ins by extending Element
 
 ## Of note...
-- With LLMs, code that formats and pretty-prints is cheaper to write than ever...
-- ...so more of it than ever is creeping into domain logic.
-- layoutz is a tiny, declarative DSL to keep it out.
-- On the side, it has an Elm-style runtime that brings elements to life, like a flipbook, with commands for file
-  I/O, HTTP and the clipboard built in.
-- But you can use layoutz just to build strings, without any of the TUI stuff.
+- With LLM's, boilerplate code that formats & "pretty-prints" is **_cheaper than ever_**...
+- Thus, **_more than ever_**, "string formatting code" is spawning, and polluting domain logic
+- Ultimately, **layoutz** is just a tiny, declarative DSL to combat this
+- On the side, **layoutz** also has an Elm-style runtime to bring these arbitrary "Elements" to life: much like a flipbook.
+   - The runtime has some little niceties built-in like common cmd's for file I/O, HTTP-requests, and a key input handler
+- But at the end of the day, you can use **layoutz** merely to structure Strings (without any of the TUI stuff)
 
 ## Build TUIs
 Implement [LayoutzApp](#interactive-apps) and call `.run`:
@@ -523,12 +523,12 @@ section("Users by Role")(
 Set the text color with `.color` and the background with `.colorBg`:
 
 ```scala
-Color.Red("Error!")
-"text".color(Color.BrightCyan)
-"Error!".colorBg(Color.Red)
-Color.Red.bg("Error!")
-"ALERT".colorBg(Color.Red).color(Color.White).style(Style.Bold)
-box()("warning").colorBg(Color.Yellow)
+Seq(
+  Color.Red("The quick brown fox..."),
+  "The quick brown fox...".color(Color.BrightCyan),
+  "The quick brown fox...".underlineColored("~", Color.Red),
+  "The quick brown fox...".marginColored("[INFO]", Color.Cyan)
+).foreach(_.putStrLn)
 ```
 
 <p align="center">
