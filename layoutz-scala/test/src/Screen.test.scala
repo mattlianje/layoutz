@@ -38,7 +38,7 @@ final class Emulator {
       } else {
         val cp = s.codePointAt(i)
         val t = new String(Character.toChars(cp))
-        codePointWidth(cp) match {
+        widthAt(s, i, cp) match {
           case 0 =>
             val (pt, pa) = grid((row, col - 1)); grid((row, col - 1)) = (pt + t, pa)
           case 2 =>

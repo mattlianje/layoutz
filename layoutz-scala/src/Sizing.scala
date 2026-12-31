@@ -148,7 +148,7 @@ private object Sizing {
         } else {
           val cp = line.codePointAt(i)
           val n = Character.charCount(cp)
-          val w = codePointWidth(cp)
+          val w = widthAt(line, i, cp)
           if (!cut && col + w <= width) {
             out.append(line, i, i + n)
             col += w

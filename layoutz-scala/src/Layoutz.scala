@@ -173,6 +173,25 @@ package object layoutz {
     val ZERO_WIDTH: java.util.BitSet = {
       val bits = new java.util.BitSet
       ROW_COLUMN_DIACRITICS.foreach(bits.set)
+      bits.set(0x200b, 0x200e) /* zero-width space, non-joiner, joiner */
+      bits.set(0xfe00, EMOJI_SELECTOR) /* variation selectors */
+      bits
+    }
+
+    /* Asks for the emoji form of the character before it, which is two cells wide */
+    final val EMOJI_SELECTOR = 0xfe0f
+
+    /* The emoji among the symbols below U+2CEF that are two cells wide on their own */
+    val WIDE_SYMBOLS: java.util.BitSet = {
+      val bits = new java.util.BitSet
+      Seq(
+        0x231a, 0x231b, 0x2329, 0x232a, 0x23e9, 0x23ea, 0x23eb, 0x23ec, 0x23f0, 0x23f3, 0x25fd,
+        0x25fe, 0x2614, 0x2615, 0x267f, 0x2693, 0x26a1, 0x26aa, 0x26ab, 0x26bd, 0x26be, 0x26c4,
+        0x26c5, 0x26ce, 0x26d4, 0x26ea, 0x26f2, 0x26f3, 0x26f5, 0x26fa, 0x26fd, 0x2705, 0x270a,
+        0x270b, 0x2728, 0x274c, 0x274e, 0x2753, 0x2754, 0x2755, 0x2757, 0x2795, 0x2796, 0x2797,
+        0x27b0, 0x27bf, 0x2b1b, 0x2b1c, 0x2b50, 0x2b55
+      ).foreach(bits.set)
+      bits.set(0x2648, 0x2654) /* zodiac */
       bits
     }
 
@@ -371,7 +390,8 @@ package object layoutz {
     if (cp < ASCII_FAST_PATH_END) 1
     else if (cp == KITTY_PLACEHOLDER) 1
     /* box drawing, blocks, braille, arrows: most of what a TUI draws past ASCII */
-    else if (cp >= 0x2100 && cp < 0x2cef) 1
+    else if (cp >= 0x2400 && cp < 0x25fd) 1
+    else if (cp >= 0x2100 && cp < 0x2cef) if (WIDE_SYMBOLS.get(cp)) 2 else 1
     else if (ZERO_WIDTH.get(cp)) 0
     else if (cp >= COMBINING_DIACRITICAL._1 && cp < COMBINING_DIACRITICAL._2) 0
     else if (cp >= HANGUL_JAMO._1 && cp < HANGUL_JAMO._2) 2
@@ -387,6 +407,13 @@ package object layoutz {
     else if (cp >= TERTIARY_IDEOGRAPHS._1 && cp < TERTIARY_IDEOGRAPHS._2) 2
     else 1
   }
+
+  /* Of the code point at i. An emoji selector takes the second cell of a narrow character, and
+   * none after a wide one */
+  private[layoutz] def widthAt(text: String, i: Int, cp: Int): Int =
+    if (cp != Unicode.EMOJI_SELECTOR) codePointWidth(cp)
+    else if (i > 0 && codePointWidth(text.codePointBefore(i)) == 2) 0
+    else 1
 
   /** Calculate real terminal width of string (handles ANSI, emoji, CJK).
     *
@@ -406,7 +433,7 @@ package object layoutz {
       else if (c == '\u001b' && i + 1 < to) i = Ansi.escapeEnd(text, i)
       else {
         val cp = text.codePointAt(i)
-        total += codePointWidth(cp)
+        total += widthAt(text, i, cp)
         i += Character.charCount(cp)
       }
     }
@@ -2582,7 +2609,7 @@ package object layoutz {
     */
   def vstack[M](elements: View[M]*): Layout[M] = Layout(elements)
 
-  @deprecated("Use vstack instead", "0.9.0")
+  @deprecated("Use vstack instead", "1.0.0")
   def layout[M](elements: View[M]*): Layout[M] = vstack(elements: _*)
 
   /** Create a titled section with default separator (=).

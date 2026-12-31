@@ -443,7 +443,7 @@ private[layoutz] object Screen {
           x += 1
           if (!(own eq Plain)) ink = x
         } else
-          codePointWidth(cp) match {
+          widthAt(s, i, cp) match {
             case 0 => if (c != null) c.join(x0 + x, y0 + y, s.substring(i, i + chars))
             case 2 =>
               if (c != null) c.putWide(x0 + x, y0 + y, cp, pen)

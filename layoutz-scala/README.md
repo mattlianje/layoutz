@@ -36,11 +36,11 @@ and inline or full-screen Elm-style TUIs in pure Scala (JVM, JS, Native)
 ## Installation
 [![Maven Central](https://img.shields.io/maven-central/v/xyz.matthieucourt/layoutz_3)](https://central.sonatype.com/artifact/xyz.matthieucourt/layoutz_3)
 ```scala
-"xyz.matthieucourt" %% "layoutz" % "0.8.0"
+"xyz.matthieucourt" %% "layoutz" % "1.0.0"
 ```
 Or try it in a REPL:
 ```bash
-scala-cli repl --dep xyz.matthieucourt::layoutz:0.8.0
+scala-cli repl --dep xyz.matthieucourt::layoutz:1.0.0
 ```
 All you need is one import:
 ```scala

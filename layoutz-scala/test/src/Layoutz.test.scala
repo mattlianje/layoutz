@@ -69,6 +69,24 @@ status: active"""
     assert("[31m😀[0m".width == 2)
   }
 
+  test("symbol emoji are two cells, box drawing and arrows one") {
+    Seq("✅", "⚡", "⭐", "❌", "⌚", "♈", "♓").foreach(s => assertEquals(s.width, 2, s))
+    Seq("─", "█", "→", "✓", "★", "⠋").foreach(s => assertEquals(s.width, 1, s))
+  }
+
+  test("emoji selectors and joiners") {
+    assertEquals("❤\ufe0f".width, 2)
+    assertEquals("⚡\ufe0f".width, 2)
+    assertEquals("a\u200db".width, 2)
+    assertEquals(Text("⚡\ufe0fx").render, "⚡\ufe0fx")
+  }
+
+  test("a box around symbol emoji keeps its right border straight") {
+    val lines = box("")("✅ done", "⚡\ufe0f fast", "❤\ufe0f nice", "plain").render.split('\n')
+    assertEquals(lines.map(realLength).distinct.length, 1)
+    assertEquals(lines(1), "│ ✅ done │")
+  }
+
   private def bytes(s: String): Array[Byte] = s.map(_.toByte).toArray
 
   test("kitty base64 encodes RFC 4648 vectors") {
