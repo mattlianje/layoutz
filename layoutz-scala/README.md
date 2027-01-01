@@ -49,7 +49,7 @@ import layoutz._
 
 ## Core concepts
 - Everything you draw is a `View[M]`
-     - `.render` gives you back an ANSI String.
+     - Call `.render` on a View and you get back an ANSI String
      - Elements are just Views that sends no messages (`View[Nothing]`)
 - `M` is the message a view sends when it's clicked or scrolled.
 - Make a custom element that composes with the built-ins by extending Element
@@ -169,7 +169,7 @@ elem.render     // gives a String
 elem.putStrLn   // prints to console
 ```
 
-You can also [write your own](#custom-elements) and they'll work with all the built-ins.
+You can also [write your own](#custom-elements) elements and they'll work with all the built-ins... no component library limitations.
 
 ### Chaining
 
@@ -822,8 +822,11 @@ def subscriptions(state: State) = Sub.batch(
 `Sub.time.everyFrame` keeps time with the screen: each frame, `update` gets that frame's time, evenly spaced, and the
 frame is drawn once it's applied. Subscribe only while something moves, so an idle app stops waking up:
 ```scala
-def subscriptions(m: Model) = if (m.settled) Sub.none else Sub.time.everyFrame(Frame(_))
+def subscriptions(m: Model) = 
+     if (m.settled) Sub.none else Sub.time.everyFrame(Frame(_))
 ```
+
+** Note - you'll likely only need to reach for Sub.time.everyFrame when doing lower level animation actions.
 
 ### Commands
 
